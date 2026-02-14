@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import {
-  createProjectorApplier,
+  DEFAULT_MAX_ATTEMPTS,
   handleMessage,
   selectProjector,
   UnknownProjectorError,
@@ -77,15 +77,16 @@ describe('handleMessage', () => {
   it('失敗かつ attempts 到達なら DLQ に送り ack する', () => {
     let acked = 0
     let nacked = 0
-    let dlqCount = 0
 
+    const receivedAt = new Date('2026-02-14T00:00:01.000Z')
     const message = makeMessage({
       attempts: 10,
+      receivedAt,
       ack: () => Effect.sync(() => void (acked += 1)),
       nack: () => Effect.sync(() => void (nacked += 1)),
     })
 
-    let payloadError = ''
+    let capturedPayload: import('./dlq.js').DlqPayload | undefined
     Effect.runSync(
       handleMessage(
         {
@@ -93,8 +94,7 @@ describe('handleMessage', () => {
           dlq: {
             publish: (payload) =>
               Effect.sync(() => {
-                dlqCount += 1
-                payloadError = payload.error
+                capturedPayload = payload
               }),
           },
           maxAttempts: 10,
@@ -105,12 +105,66 @@ describe('handleMessage', () => {
 
     expect(acked).toBe(1)
     expect(nacked).toBe(0)
-    expect(dlqCount).toBe(1)
-    expect(payloadError).toContain('projection failed')
+    expect(capturedPayload).toBeDefined()
+    expect(capturedPayload!.error).toContain('projection failed')
+    expect(capturedPayload!.event.eventId).toBe('evt-1')
+    expect(capturedPayload!.event.streamId).toBe('Order-o-1')
+    expect(capturedPayload!.event.streamVersion).toBe(1)
+    expect(capturedPayload!.attempts).toBe(10)
+    expect(capturedPayload!.receivedAt).toBe(receivedAt.toISOString())
+  })
+
+  it('maxAttempts 未指定時はデフォルト値 (10) が使われる', () => {
+    let nacked = 0
+    let dlqCount = 0
+
+    const message = makeMessage({
+      attempts: DEFAULT_MAX_ATTEMPTS - 1,
+      nack: () => Effect.sync(() => void (nacked += 1)),
+    })
+
+    Effect.runSync(
+      handleMessage(
+        {
+          applier: () => Effect.fail(new Error('fail')),
+          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
+        },
+        message,
+      ),
+    )
+
+    expect(nacked).toBe(1)
+    expect(dlqCount).toBe(0)
+  })
+
+  it('非 Error オブジェクトでも DLQ にエラー文字列が記録される', () => {
+    const message = makeMessage({
+      attempts: 10,
+      ack: () => Effect.void,
+    })
+
+    let capturedError = ''
+    Effect.runSync(
+      handleMessage(
+        {
+          applier: () => Effect.fail('string error'),
+          dlq: {
+            publish: (payload) =>
+              Effect.sync(() => {
+                capturedError = payload.error
+              }),
+          },
+          maxAttempts: 10,
+        },
+        message,
+      ),
+    )
+
+    expect(capturedError).toBe('string error')
   })
 })
 
-describe('projector applier', () => {
+describe('selectProjector', () => {
   const projectorA = {
     eventTypes: ['OrderCreated'],
     apply: () => Effect.void,
@@ -126,22 +180,8 @@ describe('projector applier', () => {
     expect(found).toBe(projectorB)
   })
 
-  it('該当 projector がなければ UnknownProjectorError', () => {
-    const applier = createProjectorApplier({
-      projectors: [projectorA],
-      applyProjector: () => Effect.void,
-    })
-
-    const error = Effect.runSync(
-      Effect.flip(
-        applier(
-          makeMessage({
-            eventType: 'StockShipped',
-          }),
-        ),
-      ),
-    )
-
-    expect(error).toBeInstanceOf(UnknownProjectorError)
+  it('該当 projector がなければ undefined を返す', () => {
+    const found = selectProjector([projectorA], 'StockShipped')
+    expect(found).toBeUndefined()
   })
 })
