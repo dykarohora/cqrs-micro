@@ -2,7 +2,13 @@ import { Effect } from 'effect'
 import type { OrderCommand } from './commands.js'
 import type { OrderEvent } from './events.js'
 import { OrderCreated, OrderLineAdded, OrderConfirmed, OrderShipped, OrderCancelled } from './events.js'
-import { OrderNotDraftError, OrderNotConfirmedError, OrderNotCancellableError, NoLinesError } from './errors.js'
+import {
+  OrderNotDraftError,
+  OrderNotConfirmedError,
+  OrderNotCancellableError,
+  NoLinesError,
+  OrderAlreadyCreatedError,
+} from './errors.js'
 import type { OrderError } from './errors.js'
 
 export type OrderStatus = 'Initial' | 'Draft' | 'Confirmed' | 'Shipped' | 'Cancelled'
@@ -44,6 +50,9 @@ export const initialState: OrderState = {
 export const decide = (command: OrderCommand, state: OrderState): Effect.Effect<readonly OrderEvent[], OrderError> => {
   switch (command._tag) {
     case 'CreateOrder':
+      if (state.status !== 'Initial') {
+        return Effect.fail(new OrderAlreadyCreatedError({ orderId: state.id }))
+      }
       return Effect.succeed([new OrderCreated({ orderId: command.orderId, customerId: command.customerId, orderNumber: command.orderNumber })])
     case 'AddLine':
       if (state.status !== 'Draft') {

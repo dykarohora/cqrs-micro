@@ -2,8 +2,8 @@ import { Schema } from 'effect'
 
 export const InvoiceLineSchema = Schema.Struct({
   description: Schema.String,
-  quantity: Schema.Number,
-  unitPrice: Schema.Number,
+  quantity: Schema.Number.pipe(Schema.int(), Schema.greaterThan(0)),
+  unitPrice: Schema.Number.pipe(Schema.greaterThanOrEqualTo(0)),
 })
 
 export type InvoiceLine = typeof InvoiceLineSchema.Type

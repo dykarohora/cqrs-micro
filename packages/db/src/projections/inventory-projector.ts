@@ -3,6 +3,7 @@ import { SqlClient } from '@effect/sql'
 import type { DomainEvent } from '@cqrs-micro/core'
 import { generateId } from '@cqrs-micro/core'
 import type { Projector } from './projector.js'
+import { parseInventoryParts } from './stream-id.js'
 
 export const inventoryProjector: Projector = {
   eventTypes: ['StockReceived', 'StockReserved', 'StockReleased', 'StockShipped'],
@@ -34,9 +35,7 @@ export const inventoryProjector: Projector = {
         }
 
         case 'StockReserved': {
-          const parts = event.streamId.replace('Inventory-', '').split('-')
-          const warehouseId = parts[0]
-          const productId = parts.slice(1).join('-')
+          const { warehouseId, productId } = parseInventoryParts(event.streamId)
           const quantity = p.quantity as number
 
           yield* sql`
@@ -53,9 +52,7 @@ export const inventoryProjector: Projector = {
         }
 
         case 'StockReleased': {
-          const parts = event.streamId.replace('Inventory-', '').split('-')
-          const warehouseId = parts[0]
-          const productId = parts.slice(1).join('-')
+          const { warehouseId, productId } = parseInventoryParts(event.streamId)
           const quantity = p.quantity as number
 
           yield* sql`
@@ -72,9 +69,7 @@ export const inventoryProjector: Projector = {
         }
 
         case 'StockShipped': {
-          const parts = event.streamId.replace('Inventory-', '').split('-')
-          const warehouseId = parts[0]
-          const productId = parts.slice(1).join('-')
+          const { warehouseId, productId } = parseInventoryParts(event.streamId)
           const quantity = p.quantity as number
 
           yield* sql`

@@ -5,13 +5,13 @@ export class Issue extends Schema.TaggedClass<Issue>()('Issue', {
   invoiceId: Schema.String,
   orderId: Schema.String,
   invoiceNumber: Schema.String,
-  lines: Schema.Array(InvoiceLineSchema),
+  lines: Schema.NonEmptyArray(InvoiceLineSchema),
   currency: Schema.String,
   dueDate: Schema.String,
 }) {}
 
 export class Pay extends Schema.TaggedClass<Pay>()('Pay', {
-  amount: Schema.Number,
+  amount: Schema.Number.pipe(Schema.greaterThan(0)),
 }) {}
 
 export class Void extends Schema.TaggedClass<Void>()('Void', {

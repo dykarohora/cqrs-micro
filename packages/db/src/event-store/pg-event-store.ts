@@ -10,17 +10,37 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     const pg = yield* PgClient.PgClient
+    const getCurrentVersion = (streamId: string) =>
+      Effect.gen(function* () {
+        const rows = yield* sql`
+          SELECT COALESCE(MAX(stream_version), 0) AS current_version
+          FROM events
+          WHERE stream_id = ${streamId}
+        `
+        return Number(rows[0]?.current_version ?? 0)
+      })
 
     return {
       appendToStream: (streamId, events, expectedVersion) =>
         sql.withTransaction(
           Effect.gen(function* () {
+            const currentVersion = yield* getCurrentVersion(streamId)
+            if (currentVersion !== expectedVersion) {
+              return yield* Effect.fail(
+                new ConcurrencyError({
+                  streamId,
+                  expectedVersion,
+                  actualVersion: currentVersion,
+                }),
+              )
+            }
+
             let version = expectedVersion
             for (const event of events) {
               version++
               yield* sql`
                 INSERT INTO events (event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at)
-                VALUES (${event.eventId}, ${streamId}, ${version}, ${event.eventType}, ${pg.json(event.payload)}, ${pg.json(event.metadata)}, ${event.occurredAt.toISOString()})
+                VALUES (${event.eventId}, ${streamId}, ${version}, ${event.eventType}, ${pg.json(event.payload)}, ${pg.json(event.metadata ?? {})}, ${event.occurredAt.toISOString()})
               `
               yield* sql`
                 INSERT INTO outbox (event_id, stream_id, stream_version, event_type, payload, occurred_at)
@@ -32,11 +52,11 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
         ).pipe(
           Effect.catchAll((e) => {
             if (e instanceof Error && e.message.includes('uq_events_stream_version')) {
-              return Effect.fail(
-                new ConcurrencyError({ streamId, expectedVersion, actualVersion: -1 }),
+              return Effect.flatMap(getCurrentVersion(streamId), (actualVersion) =>
+                Effect.fail(new ConcurrencyError({ streamId, expectedVersion, actualVersion })),
               )
             }
-            return Effect.die(e)
+            return Effect.fail(e)
           }),
         ),
 

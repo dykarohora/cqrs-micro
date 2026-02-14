@@ -10,4 +10,8 @@ export class PaymentAmountMismatchError extends Data.TaggedError('PaymentAmountM
   readonly actual: number
 }> {}
 
-export type InvoiceError = InvoiceNotIssuedError | PaymentAmountMismatchError
+export class InvoiceAlreadyIssuedError extends Data.TaggedError('InvoiceAlreadyIssuedError')<{
+  readonly invoiceId: string
+}> {}
+
+export type InvoiceError = InvoiceNotIssuedError | PaymentAmountMismatchError | InvoiceAlreadyIssuedError

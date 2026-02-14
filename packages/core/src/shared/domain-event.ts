@@ -13,7 +13,7 @@ export const DomainEvent = Schema.Struct({
   eventType: Schema.String,
   streamId: Schema.String,
   payload: Schema.Unknown,
-  metadata: EventMetadata,
+  metadata: Schema.optional(EventMetadata),
   occurredAt: Schema.DateFromString,
 })
 

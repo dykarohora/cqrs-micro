@@ -5,7 +5,7 @@ import { Issue, Pay, Void } from './commands.js'
 import { InvoiceIssued } from './events.js'
 import { decide, evolve, initialState } from './invoice.js'
 
-const sampleLines = [{ description: 'Widget x2', quantity: 2, unitPrice: 1000 }]
+const sampleLines = [{ description: 'Widget x2', quantity: 2, unitPrice: 1000 }] as const
 
 const issuedInvoice = () =>
   fold(initialState, evolve, [
@@ -41,6 +41,23 @@ describe('Invoice decide', () => {
       if (events[0]._tag === 'InvoiceIssued') {
         expect(events[0].totalAmount).toBe(2000)
       }
+    })
+
+    it('発行済み状態では失敗する', () => {
+      const result = Effect.runSyncExit(
+        decide(
+          new Issue({
+            invoiceId: 'inv-1',
+            orderId: 'o-1',
+            invoiceNumber: 'INV-001',
+            lines: sampleLines,
+            currency: 'JPY',
+            dueDate: '2026-02-28',
+          }),
+          issuedInvoice(),
+        ),
+      )
+      expect(result._tag).toBe('Failure')
     })
   })
 

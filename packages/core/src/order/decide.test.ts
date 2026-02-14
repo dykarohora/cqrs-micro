@@ -30,6 +30,13 @@ describe('Order decide', () => {
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('OrderCreated')
     })
+
+    it('作成済み状態では失敗する', () => {
+      const result = Effect.runSyncExit(
+        decide(new CreateOrder({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }), draftOrder()),
+      )
+      expect(result._tag).toBe('Failure')
+    })
   })
 
   describe('AddLine', () => {

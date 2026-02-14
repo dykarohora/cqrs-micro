@@ -2,6 +2,7 @@ import { Effect } from 'effect'
 import { SqlClient } from '@effect/sql'
 import type { DomainEvent } from '@cqrs-micro/core'
 import type { Projector } from './projector.js'
+import { parseOrderId } from './stream-id.js'
 
 export const orderProjector: Projector = {
   eventTypes: ['OrderCreated', 'OrderLineAdded', 'OrderConfirmed', 'OrderShipped', 'OrderCancelled'],
@@ -20,7 +21,7 @@ export const orderProjector: Projector = {
           break
 
         case 'OrderLineAdded': {
-          const orderId = event.streamId.replace('Order-', '')
+          const orderId = parseOrderId(event.streamId)
           const lineTotal = (p.quantity as number) * (p.unitPrice as number)
           yield* sql`
             INSERT INTO order_lines (id, order_id, product_id, product_name, quantity, unit_price, line_total)
@@ -33,7 +34,7 @@ export const orderProjector: Projector = {
         }
 
         case 'OrderConfirmed': {
-          const orderId = event.streamId.replace('Order-', '')
+          const orderId = parseOrderId(event.streamId)
           yield* sql`
             UPDATE orders SET status = 'Confirmed', confirmed_at = ${p.confirmedAt as string}, updated_at = NOW(), version = version + 1
             WHERE id = ${orderId}
@@ -42,7 +43,7 @@ export const orderProjector: Projector = {
         }
 
         case 'OrderShipped': {
-          const orderId = event.streamId.replace('Order-', '')
+          const orderId = parseOrderId(event.streamId)
           yield* sql`
             UPDATE orders SET status = 'Shipped', shipped_at = ${p.shippedAt as string}, tracking_number = ${p.trackingNumber as string}, updated_at = NOW(), version = version + 1
             WHERE id = ${orderId}
@@ -51,7 +52,7 @@ export const orderProjector: Projector = {
         }
 
         case 'OrderCancelled': {
-          const orderId = event.streamId.replace('Order-', '')
+          const orderId = parseOrderId(event.streamId)
           yield* sql`
             UPDATE orders SET status = 'Cancelled', cancelled_at = ${p.cancelledAt as string}, cancellation_reason = ${p.reason as string}, updated_at = NOW(), version = version + 1
             WHERE id = ${orderId}

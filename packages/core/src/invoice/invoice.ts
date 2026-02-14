@@ -3,7 +3,7 @@ import type { InvoiceCommand } from './commands.js'
 import type { InvoiceEvent } from './events.js'
 import type { InvoiceLine } from './events.js'
 import { InvoiceIssued, InvoicePaid, InvoiceVoided } from './events.js'
-import { InvoiceNotIssuedError, PaymentAmountMismatchError } from './errors.js'
+import { InvoiceNotIssuedError, PaymentAmountMismatchError, InvoiceAlreadyIssuedError } from './errors.js'
 import type { InvoiceError } from './errors.js'
 
 export type InvoiceStatus = 'Initial' | 'Issued' | 'Paid' | 'Voided'
@@ -42,7 +42,13 @@ export const decide = (
 ): Effect.Effect<readonly InvoiceEvent[], InvoiceError> => {
   switch (command._tag) {
     case 'Issue': {
-      const totalAmount = command.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0)
+      if (state.status !== 'Initial') {
+        return Effect.fail(new InvoiceAlreadyIssuedError({ invoiceId: state.id }))
+      }
+      const totalAmount = command.lines.reduce<number>(
+        (sum, line) => sum + line.quantity * line.unitPrice,
+        0,
+      )
       return Effect.succeed([
         new InvoiceIssued({
           invoiceId: command.invoiceId,

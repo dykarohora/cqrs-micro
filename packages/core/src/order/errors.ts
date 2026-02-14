@@ -17,4 +17,13 @@ export class NoLinesError extends Data.TaggedError('NoLinesError')<{
   readonly message?: string
 }> {}
 
-export type OrderError = OrderNotDraftError | OrderNotConfirmedError | OrderNotCancellableError | NoLinesError
+export class OrderAlreadyCreatedError extends Data.TaggedError('OrderAlreadyCreatedError')<{
+  readonly orderId: string
+}> {}
+
+export type OrderError =
+  | OrderNotDraftError
+  | OrderNotConfirmedError
+  | OrderNotCancellableError
+  | NoLinesError
+  | OrderAlreadyCreatedError

@@ -3,6 +3,7 @@ import { SqlClient } from '@effect/sql'
 import type { DomainEvent } from '@cqrs-micro/core'
 import { generateId } from '@cqrs-micro/core'
 import type { Projector } from './projector.js'
+import { parseInvoiceId } from './stream-id.js'
 
 export const invoiceProjector: Projector = {
   eventTypes: ['InvoiceIssued', 'InvoicePaid', 'InvoiceVoided'],
@@ -31,7 +32,7 @@ export const invoiceProjector: Projector = {
         }
 
         case 'InvoicePaid': {
-          const invoiceId = event.streamId.replace('Invoice-', '')
+          const invoiceId = parseInvoiceId(event.streamId)
           yield* sql`
             UPDATE invoices SET status = 'Paid', paid_at = ${p.paidAt as string}, updated_at = NOW(), version = version + 1
             WHERE id = ${invoiceId}
@@ -40,7 +41,7 @@ export const invoiceProjector: Projector = {
         }
 
         case 'InvoiceVoided': {
-          const invoiceId = event.streamId.replace('Invoice-', '')
+          const invoiceId = parseInvoiceId(event.streamId)
           yield* sql`
             UPDATE invoices SET status = 'Voided', voided_at = ${p.voidedAt as string}, void_reason = ${p.reason as string}, updated_at = NOW(), version = version + 1
             WHERE id = ${invoiceId}
