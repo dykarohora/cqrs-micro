@@ -186,6 +186,9 @@ importers:
       '@cqrs-micro/db':
         specifier: workspace:*
         version: link:../db
+      '@effect/sql':
+        specifier: ^0.49.0
+        version: 0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17)
       effect:
         specifier: ^3.19.17
         version: 3.19.17

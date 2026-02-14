@@ -13,6 +13,7 @@
   "dependencies": {
     "@cqrs-micro/core": "workspace:*",
     "@cqrs-micro/db": "workspace:*",
+    "@effect/sql": "^0.49.0",
     "effect": "^3.19.17"
   },
   "devDependencies": {
