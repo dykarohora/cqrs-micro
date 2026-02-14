@@ -1,0 +1,63 @@
+import { Effect } from 'effect'
+import { SqlClient } from '@effect/sql'
+import type { DomainEvent } from '@cqrs-micro/core'
+import type { Projector } from './projector.js'
+
+export const orderProjector: Projector = {
+  eventTypes: ['OrderCreated', 'OrderLineAdded', 'OrderConfirmed', 'OrderShipped', 'OrderCancelled'],
+
+  apply: (event: DomainEvent) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const p = event.payload as Record<string, unknown>
+
+      switch (event.eventType) {
+        case 'OrderCreated':
+          yield* sql`
+            INSERT INTO orders (id, order_number, customer_id, status, version, created_at, updated_at)
+            VALUES (${p.orderId as string}, ${p.orderNumber as string}, ${p.customerId as string}, 'Draft', 1, NOW(), NOW())
+          `
+          break
+
+        case 'OrderLineAdded': {
+          const orderId = event.streamId.replace('Order-', '')
+          const lineTotal = (p.quantity as number) * (p.unitPrice as number)
+          yield* sql`
+            INSERT INTO order_lines (id, order_id, product_id, product_name, quantity, unit_price, line_total)
+            VALUES (${p.lineId as string}, ${orderId}, ${p.productId as string}, ${p.productName as string}, ${p.quantity as number}, ${p.unitPrice as number}, ${lineTotal})
+          `
+          yield* sql`
+            UPDATE orders SET updated_at = NOW(), version = version + 1 WHERE id = ${orderId}
+          `
+          break
+        }
+
+        case 'OrderConfirmed': {
+          const orderId = event.streamId.replace('Order-', '')
+          yield* sql`
+            UPDATE orders SET status = 'Confirmed', confirmed_at = ${p.confirmedAt as string}, updated_at = NOW(), version = version + 1
+            WHERE id = ${orderId}
+          `
+          break
+        }
+
+        case 'OrderShipped': {
+          const orderId = event.streamId.replace('Order-', '')
+          yield* sql`
+            UPDATE orders SET status = 'Shipped', shipped_at = ${p.shippedAt as string}, tracking_number = ${p.trackingNumber as string}, updated_at = NOW(), version = version + 1
+            WHERE id = ${orderId}
+          `
+          break
+        }
+
+        case 'OrderCancelled': {
+          const orderId = event.streamId.replace('Order-', '')
+          yield* sql`
+            UPDATE orders SET status = 'Cancelled', cancelled_at = ${p.cancelledAt as string}, cancellation_reason = ${p.reason as string}, updated_at = NOW(), version = version + 1
+            WHERE id = ${orderId}
+          `
+          break
+        }
+      }
+    }),
+}

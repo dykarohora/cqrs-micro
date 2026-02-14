@@ -1,0 +1,64 @@
+import { Effect, Layer } from 'effect'
+import { SqlClient } from '@effect/sql'
+import * as PgClient from '@effect/sql-pg/PgClient'
+import { ConcurrencyError } from '@cqrs-micro/core'
+import type { DomainEvent } from '@cqrs-micro/core'
+import { EventStore } from './event-store.js'
+
+export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClient | PgClient.PgClient> = Layer.effect(
+  EventStore,
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    const pg = yield* PgClient.PgClient
+
+    return {
+      appendToStream: (streamId, events, expectedVersion) =>
+        sql.withTransaction(
+          Effect.gen(function* () {
+            let version = expectedVersion
+            for (const event of events) {
+              version++
+              yield* sql`
+                INSERT INTO events (event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at)
+                VALUES (${event.eventId}, ${streamId}, ${version}, ${event.eventType}, ${pg.json(event.payload)}, ${pg.json(event.metadata)}, ${event.occurredAt.toISOString()})
+              `
+              yield* sql`
+                INSERT INTO outbox (event_id, stream_id, stream_version, event_type, payload, occurred_at)
+                VALUES (${event.eventId}, ${streamId}, ${version}, ${event.eventType}, ${pg.json(event.payload)}, ${event.occurredAt.toISOString()})
+              `
+            }
+            return { newVersion: version }
+          }),
+        ).pipe(
+          Effect.catchAll((e) => {
+            if (e instanceof Error && e.message.includes('uq_events_stream_version')) {
+              return Effect.fail(
+                new ConcurrencyError({ streamId, expectedVersion, actualVersion: -1 }),
+              )
+            }
+            return Effect.die(e)
+          }),
+        ),
+
+      readStream: (streamId, fromVersion = 0) =>
+        Effect.gen(function* () {
+          const rows = yield* sql`
+            SELECT event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at
+            FROM events
+            WHERE stream_id = ${streamId} AND stream_version > ${fromVersion}
+            ORDER BY stream_version ASC
+          `
+          return rows.map(
+            (row): DomainEvent => ({
+              eventId: row.event_id as string,
+              eventType: row.event_type as string,
+              streamId: row.stream_id as string,
+              payload: row.payload as unknown,
+              metadata: (row.metadata ?? {}) as DomainEvent['metadata'],
+              occurredAt: new Date(row.occurred_at as string),
+            }),
+          )
+        }),
+    }
+  }),
+)
