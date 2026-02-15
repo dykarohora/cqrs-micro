@@ -6,7 +6,7 @@ import {
   OrderErrors,
 } from '@cqrs-micro/core'
 import { toHttpResponse } from './error-handler.js'
-import { VersionRequiredError } from './version.js'
+import { VersionRequiredError, InvalidIfMatchError, PreconditionFailedError } from './version.js'
 
 const runResponse = (error: unknown) => Effect.runSync(toHttpResponse(error))
 
@@ -26,9 +26,19 @@ describe('toHttpResponse', () => {
     expect(res.status).toBe(428)
   })
 
-  it('ドメインビジネスルールエラー → 422', () => {
+  it('ドメインビジネスルールエラー → 400', () => {
     const res = runResponse(new OrderErrors.OrderNotDraftError({ status: 'Confirmed', action: 'addLine' }))
-    expect(res.status).toBe(422)
+    expect(res.status).toBe(400)
+  })
+
+  it('InvalidIfMatchError → 400', () => {
+    const res = runResponse(new InvalidIfMatchError())
+    expect(res.status).toBe(400)
+  })
+
+  it('PreconditionFailedError → 409', () => {
+    const res = runResponse(new PreconditionFailedError({ expected: 1, actual: 2 }))
+    expect(res.status).toBe(409)
   })
 
   it('不明なエラー → 500', () => {

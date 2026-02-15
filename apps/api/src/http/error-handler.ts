@@ -32,6 +32,9 @@ export const toHttpResponse = (error: unknown) => {
   if (tag === 'ParseError') {
     return HttpServerResponse.json({ error: errorMessage(error) }, { status: 400 })
   }
+  if (tag === 'InvalidIfMatchError') {
+    return HttpServerResponse.json({ error: 'Invalid If-Match header format' }, { status: 400 })
+  }
   if (tag === 'AggregateNotFoundError') {
     return HttpServerResponse.json({ error: 'Not Found' }, { status: 404 })
   }
@@ -47,11 +50,11 @@ export const toHttpResponse = (error: unknown) => {
   if (tag === 'PreconditionFailedError') {
     return HttpServerResponse.json(
       { error: 'Version mismatch' },
-      { status: 412 },
+      { status: 409 },
     )
   }
   if (tag && businessRuleErrors.has(tag)) {
-    return HttpServerResponse.json({ error: tag, details: errorMessage(error) }, { status: 422 })
+    return HttpServerResponse.json({ error: tag, details: errorMessage(error) }, { status: 400 })
   }
 
   return HttpServerResponse.json({ error: 'Internal Server Error' }, { status: 500 })

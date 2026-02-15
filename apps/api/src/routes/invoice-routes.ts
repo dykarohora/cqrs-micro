@@ -12,14 +12,12 @@ import {
   generateId,
 } from '@cqrs-micro/core'
 import { executeCreate, executeUpdate } from '../command-handler.js'
-import { parseIfMatch, etagHeader, VersionRequiredError } from '../http/version.js'
+import { etagHeader, requireIfMatchHeader } from '../http/version.js'
 import { handleError } from '../http/error-handler.js'
 
 const requireIfMatch = (req: HttpServerRequest.HttpServerRequest) => {
   const header = Option.getOrUndefined(Headers.get(req.headers, 'if-match'))
-  const version = parseIfMatch(header)
-  if (version === undefined) return Effect.fail(new VersionRequiredError())
-  return Effect.succeed(version)
+  return requireIfMatchHeader(header)
 }
 
 const commandResult = (result: { streamId: string; version: number }) =>

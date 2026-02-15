@@ -12,7 +12,13 @@ import {
 } from '@cqrs-micro/core'
 import { EventStore } from '@cqrs-micro/db'
 import { executeUpdate, loadOrInit } from '../command-handler.js'
-import { parseIfMatch, etagHeader, VersionRequiredError } from '../http/version.js'
+import {
+  parseIfMatch,
+  etagHeader,
+  requireIfMatchHeader,
+  InvalidIfMatchError,
+  PreconditionFailedError,
+} from '../http/version.js'
 import { handleError } from '../http/error-handler.js'
 import { wrapEvents } from '@cqrs-micro/core'
 
@@ -24,9 +30,7 @@ const inventoryDecide = Inventory.decide as (
 
 const requireIfMatch = (req: HttpServerRequest.HttpServerRequest) => {
   const header = Option.getOrUndefined(Headers.get(req.headers, 'if-match'))
-  const version = parseIfMatch(header)
-  if (version === undefined) return Effect.fail(new VersionRequiredError())
-  return Effect.succeed(version)
+  return requireIfMatchHeader(header)
 }
 
 const commandResult = (result: { streamId: string; version: number }) =>
@@ -89,9 +93,14 @@ export const inventoryRoutes = HttpRouter.empty.pipe(
       // If-Match は任意: 存在しない場合は新規作成として扱う
       const ifMatchHeader = Option.getOrUndefined(Headers.get(req.headers, 'if-match'))
       const ifMatchVersion = parseIfMatch(ifMatchHeader)
+      if (ifMatchHeader !== undefined && ifMatchVersion === undefined) {
+        return yield* Effect.fail(new InvalidIfMatchError())
+      }
 
       if (ifMatchVersion !== undefined && ifMatchVersion !== currentVersion) {
-        return yield* HttpServerResponse.json({ error: 'Version mismatch' }, { status: 412 })
+        return yield* Effect.fail(
+          new PreconditionFailedError({ expected: ifMatchVersion, actual: currentVersion }),
+        )
       }
 
       const events = yield* inventoryDecide(command, state)
