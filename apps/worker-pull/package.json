@@ -13,6 +13,7 @@
     "@cqrs-micro/core": "workspace:*",
     "@cqrs-micro/db": "workspace:*",
     "@cqrs-micro/messaging": "workspace:*",
+    "nats": "^2.29.3",
     "effect": "^3.19.17"
   },
   "devDependencies": {

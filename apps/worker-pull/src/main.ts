@@ -1,23 +1,36 @@
 import {
+  AckPolicy,
+  JSONCodec,
+  connect,
+  consumerOpts,
+  createInbox,
+  type JsMsg,
+} from 'nats'
+import {
   PgClientLive,
-  SqlClient,
   inventoryProjector,
   invoiceProjector,
   orderProjector,
 } from '@cqrs-micro/db'
-import { createSqlProjectionApplier, handleMessage, type DlqPublisher } from '@cqrs-micro/messaging'
+import {
+  createSqlProjectionApplier,
+  handleMessage,
+  type DlqPublisher,
+  type ReceivedMessage,
+} from '@cqrs-micro/messaging'
 import { Effect } from 'effect'
 
-interface OutboxRow {
-  readonly outbox_id: number
-  readonly event_id: string
-  readonly stream_id: string
-  readonly stream_version: number
-  readonly event_type: string
+type JetStreamEnvelope = {
+  readonly eventId: string
+  readonly streamId: string
+  readonly streamVersion: number
+  readonly eventType: string
+  readonly occurredAt?: string
   readonly payload: unknown
-  readonly occurred_at: string
+  readonly metadata?: Record<string, unknown>
 }
 
+const jsonCodec = JSONCodec<JetStreamEnvelope>()
 const projectors = [orderProjector, invoiceProjector, inventoryProjector] as const
 const applier = createSqlProjectionApplier(projectors)
 
@@ -31,74 +44,90 @@ const dlq: DlqPublisher = {
     ),
 }
 
-const fetchNextOutbox = (sql: SqlClient.SqlClient) =>
-  Effect.gen(function* () {
-    const rows = yield* sql<OutboxRow>`
-    SELECT outbox_id, event_id, stream_id, stream_version, event_type, payload, occurred_at
-    FROM outbox
-    WHERE published_at IS NULL
-    ORDER BY outbox_id ASC
-    LIMIT 1
-  `
-    return rows[0]
-  })
+const natsUrl = process.env.NATS_URL ?? 'nats://127.0.0.1:4222'
+const stream = process.env.NATS_STREAM ?? 'CQRS_EVENTS'
+const subject = process.env.NATS_SUBJECT ?? 'cqrs.events'
+const durable = process.env.NATS_CONSUMER ?? 'cqrs-worker-pull'
+const maxAttempts = Number(process.env.MAX_ATTEMPTS ?? 10)
 
-const markPublished = (sql: SqlClient.SqlClient, outboxId: number) =>
-  Effect.gen(function* () {
-    yield* sql`
-      UPDATE outbox
-      SET published_at = NOW()
-      WHERE outbox_id = ${outboxId}
-    `
-  })
+const processMessage = async (msg: JsMsg): Promise<void> => {
+    const envelope = jsonCodec.decode(msg.data)
 
-const attemptsByEventId = new Map<string, number>()
-
-const step =
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
-    const row = yield* fetchNextOutbox(sql)
-    if (!row) {
-      yield* Effect.sleep('1 second')
-      return
-    }
-
-    const attempts = (attemptsByEventId.get(row.event_id) ?? 0) + 1
-    attemptsByEventId.set(row.event_id, attempts)
-
-    const message = {
-      body: row.payload,
-      eventId: row.event_id,
-      streamId: row.stream_id,
-      streamVersion: Number(row.stream_version),
-      eventType: row.event_type,
-      occurredAt: new Date(row.occurred_at),
-      attempts,
+    const receivedMessage: ReceivedMessage = {
+      body: envelope.payload,
+      eventId: envelope.eventId,
+      streamId: envelope.streamId,
+      streamVersion: envelope.streamVersion,
+      eventType: envelope.eventType,
+      occurredAt: envelope.occurredAt ? new Date(envelope.occurredAt) : new Date(),
+      attempts: msg.info.redeliveryCount + 1,
       receivedAt: new Date(),
       ack: () =>
-        markPublished(sql, row.outbox_id).pipe(
-          Effect.tap(() =>
-            Effect.sync(() => {
-              attemptsByEventId.delete(row.event_id)
-            }),
-          ),
-        ),
-      nack: () => Effect.fail(new Error('nack')),
-    } as const
-
-    const result = yield* Effect.either(handleMessage({ applier, dlq, maxAttempts: 10 }, message))
-    if (result._tag === 'Left') {
-      yield* Effect.logWarning(
-        `worker-pull retry scheduled: eventId=${row.event_id} streamId=${row.stream_id} attempts=${attempts}`,
-      )
-      yield* Effect.sleep('500 millis')
+        Effect.sync(() => {
+          msg.ack()
+        }),
+      nack: () =>
+        Effect.sync(() => {
+          msg.nak()
+        }),
     }
-  })
+    if (envelope.metadata && typeof envelope.metadata === 'object') {
+      ;(receivedMessage as { metadata: unknown }).metadata = envelope.metadata
+    }
 
-const program = Effect.gen(function* () {
-  while (true) {
-    yield* step
+    const result = await Effect.runPromise(
+      handleMessage(
+        {
+          applier,
+          dlq,
+          maxAttempts,
+        },
+        receivedMessage,
+      ).pipe(Effect.provide(PgClientLive)),
+    )
+
+  return result
+}
+
+const main = async () => {
+  const nc = await connect({ servers: natsUrl })
+  const jsm = await nc.jetstreamManager()
+
+  await jsm.streams
+    .add({
+      name: stream,
+      subjects: [subject],
+    })
+    .catch(() => void 0)
+
+  await jsm.consumers
+    .add(stream, {
+      durable_name: durable,
+      ack_policy: AckPolicy.Explicit,
+      filter_subject: subject,
+    })
+    .catch(() => void 0)
+
+  const js = nc.jetstream()
+  const opts = consumerOpts()
+  opts.durable(durable)
+  opts.deliverTo(createInbox())
+  opts.manualAck()
+
+  const sub = await js.subscribe(subject, opts)
+  for await (const msg of sub) {
+    try {
+      await processMessage(msg)
+    } catch (error) {
+      console.warn(
+        `worker-pull process error: ${error instanceof Error ? error.message : String(error)}`,
+      )
+      msg.nak()
+    }
   }
-})
+}
 
-Effect.runFork(program.pipe(Effect.provide(PgClientLive)))
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})
