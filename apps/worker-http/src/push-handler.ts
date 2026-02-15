@@ -1,20 +1,16 @@
-import { Effect } from 'effect'
+import { Data, Effect } from 'effect'
 import type { EventMetadata } from '@cqrs-micro/core'
 import type { ReceivedMessage } from '@cqrs-micro/messaging'
 
-export class InvalidPushEnvelopeError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'InvalidPushEnvelopeError'
+export class InvalidPushEnvelopeError extends Data.TaggedError('InvalidPushEnvelopeError')<{
+  readonly reason: string
+}> {
+  get message() {
+    return this.reason
   }
 }
 
-export class RetryableNackError extends Error {
-  constructor() {
-    super('retry')
-    this.name = 'RetryableNackError'
-  }
-}
+export class RetryableNackError extends Data.TaggedError('RetryableNackError')<{}> {}
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
@@ -37,17 +33,17 @@ export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessag
   Effect.gen(function* () {
     const envelope = asRecord(input)
     if (!envelope) {
-      return yield* Effect.fail(new InvalidPushEnvelopeError('Envelope must be an object'))
+      return yield* Effect.fail(new InvalidPushEnvelopeError({ reason: 'Envelope must be an object' }))
     }
 
     const message = asRecord(envelope.message)
     if (!message) {
-      return yield* Effect.fail(new InvalidPushEnvelopeError('Missing envelope.message'))
+      return yield* Effect.fail(new InvalidPushEnvelopeError({ reason: 'Missing envelope.message' }))
     }
 
     const data = asString(message.data)
     if (!data) {
-      return yield* Effect.fail(new InvalidPushEnvelopeError('Missing envelope.message.data'))
+      return yield* Effect.fail(new InvalidPushEnvelopeError({ reason: 'Missing envelope.message.data' }))
     }
 
     const decoded = Buffer.from(data, 'base64').toString('utf8')
@@ -55,7 +51,7 @@ export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessag
     try {
       event = JSON.parse(decoded) as Record<string, unknown>
     } catch {
-      return yield* Effect.fail(new InvalidPushEnvelopeError('message.data must be base64-encoded JSON'))
+      return yield* Effect.fail(new InvalidPushEnvelopeError({ reason: 'message.data must be base64-encoded JSON' }))
     }
 
     const eventId = asString(event.eventId) ?? asString(message.messageId)
@@ -66,18 +62,18 @@ export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessag
 
     if (!eventId || !streamId || !eventType || streamVersion === undefined || payload === undefined) {
       return yield* Effect.fail(
-        new InvalidPushEnvelopeError('eventId, streamId, streamVersion, eventType, payload are required'),
+        new InvalidPushEnvelopeError({ reason: 'eventId, streamId, streamVersion, eventType, payload are required' }),
       )
     }
 
     const occurredAtRaw = asString(event.occurredAt) ?? asString(message.publishTime)
     const occurredAt = occurredAtRaw ? new Date(occurredAtRaw) : new Date()
     if (Number.isNaN(occurredAt.getTime())) {
-      return yield* Effect.fail(new InvalidPushEnvelopeError('occurredAt/publishTime is invalid date'))
+      return yield* Effect.fail(new InvalidPushEnvelopeError({ reason: 'occurredAt/publishTime is invalid date' }))
     }
     const metadata = asRecord(event.metadata) as EventMetadata | undefined
 
-    const receivedMessage: ReceivedMessage = {
+    return {
       body: payload,
       eventId,
       streamId,
@@ -87,11 +83,7 @@ export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessag
       attempts: parseAttempts(message),
       receivedAt: new Date(),
       ack: () => Effect.void,
-      // HTTP push: non-2xx response triggers retry
       nack: () => Effect.fail(new RetryableNackError()),
+      ...(metadata ? { metadata } : {}),
     }
-    if (metadata) {
-      ;(receivedMessage as { metadata: EventMetadata }).metadata = metadata
-    }
-    return receivedMessage
   })
