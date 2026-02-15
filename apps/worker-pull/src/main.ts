@@ -48,10 +48,19 @@ const natsUrl = process.env.NATS_URL ?? 'nats://127.0.0.1:4222'
 const stream = process.env.NATS_STREAM ?? 'CQRS_EVENTS'
 const subject = process.env.NATS_SUBJECT ?? 'cqrs.events'
 const durable = process.env.NATS_CONSUMER ?? 'cqrs-worker-pull'
-const maxAttempts = Number(process.env.MAX_ATTEMPTS ?? 10)
+const parsedMaxAttempts = Number(process.env.MAX_ATTEMPTS ?? 10)
+const maxAttempts = Number.isFinite(parsedMaxAttempts) && parsedMaxAttempts > 0 ? parsedMaxAttempts : 10
 
 const processMessage = async (msg: JsMsg): Promise<void> => {
-    const envelope = jsonCodec.decode(msg.data)
+    let envelope: JetStreamEnvelope
+    try {
+      envelope = jsonCodec.decode(msg.data)
+    } catch (error) {
+      console.warn(`worker-pull decode error: ${error instanceof Error ? error.message : String(error)}`)
+      // Poison message: stop redelivery for malformed payload.
+      msg.term()
+      return
+    }
 
     const receivedMessage: ReceivedMessage = {
       body: envelope.payload,
@@ -98,7 +107,9 @@ const main = async () => {
       name: stream,
       subjects: [subject],
     })
-    .catch(() => void 0)
+    .catch((error) => {
+      console.warn(`worker-pull stream ensure warning: ${String(error)}`)
+    })
 
   await jsm.consumers
     .add(stream, {
@@ -106,7 +117,9 @@ const main = async () => {
       ack_policy: AckPolicy.Explicit,
       filter_subject: subject,
     })
-    .catch(() => void 0)
+    .catch((error) => {
+      console.warn(`worker-pull consumer ensure warning: ${String(error)}`)
+    })
 
   const js = nc.jetstream()
   const opts = consumerOpts()

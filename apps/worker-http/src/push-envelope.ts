@@ -27,10 +27,10 @@ const asNumber = (value: unknown): number | undefined =>
 
 const parseAttempts = (message: Record<string, unknown>): number => {
   const direct = asNumber(message.deliveryAttempt)
-  if (direct !== undefined && direct > 0) return direct
+  if (direct !== undefined && direct > 0) return Math.floor(direct)
   const attrs = asRecord(message.attributes)
   const fromAttr = attrs ? Number(asString(attrs.deliveryAttempt)) : Number.NaN
-  return Number.isFinite(fromAttr) && fromAttr > 0 ? fromAttr : 1
+  return Number.isFinite(fromAttr) && fromAttr > 0 ? Math.floor(fromAttr) : 1
 }
 
 export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessage, InvalidPushEnvelopeError> =>
@@ -72,6 +72,9 @@ export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessag
 
     const occurredAtRaw = asString(event.occurredAt) ?? asString(message.publishTime)
     const occurredAt = occurredAtRaw ? new Date(occurredAtRaw) : new Date()
+    if (Number.isNaN(occurredAt.getTime())) {
+      return yield* Effect.fail(new InvalidPushEnvelopeError('occurredAt/publishTime is invalid date'))
+    }
     const metadata = asRecord(event.metadata) as EventMetadata | undefined
 
     const receivedMessage: ReceivedMessage = {

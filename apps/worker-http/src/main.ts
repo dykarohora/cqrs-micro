@@ -8,7 +8,7 @@ import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
 import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
 import { PgClientLive, orderProjector, invoiceProjector, inventoryProjector } from '@cqrs-micro/db'
 import { createSqlProjectionApplier, handleMessage, type DlqPublisher } from '@cqrs-micro/messaging'
-import { decodePushEnvelope } from './push-envelope.js'
+import { decodePushEnvelope, InvalidPushEnvelopeError } from './push-envelope.js'
 
 const projectors = [orderProjector, invoiceProjector, inventoryProjector] as const
 const applier = createSqlProjectionApplier(projectors)
@@ -35,12 +35,16 @@ const routes = HttpRouter.empty.pipe(
 
       return yield* HttpServerResponse.json({ ok: true }, { status: 200 })
     }).pipe(
-      Effect.catchAll((error) =>
-        HttpServerResponse.json(
+      Effect.catchAll((error) => {
+        // Invalid envelope should not trigger endless retries in push mode.
+        if (error instanceof InvalidPushEnvelopeError) {
+          return HttpServerResponse.json({ ignored: true, reason: error.message }, { status: 200 })
+        }
+        return HttpServerResponse.json(
           { error: error instanceof Error ? error.message : String(error) },
           { status: 500 },
-        ),
-      ),
+        )
+      }),
     ),
   ),
 )

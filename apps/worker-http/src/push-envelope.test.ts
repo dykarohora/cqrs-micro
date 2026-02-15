@@ -32,5 +32,23 @@ describe('decodePushEnvelope', () => {
     const error = Effect.runSync(Effect.flip(decodePushEnvelope({ message: { data: '%%%'} })))
     expect(error).toBeInstanceOf(InvalidPushEnvelopeError)
   })
-})
 
+  it('不正な日時は InvalidPushEnvelopeError', () => {
+    const envelope = {
+      message: {
+        messageId: 'm-1',
+        publishTime: 'not-a-date',
+        data: encode({
+          eventId: 'evt-1',
+          streamId: 'Order-o-1',
+          streamVersion: 2,
+          eventType: 'OrderConfirmed',
+          occurredAt: 'also-not-a-date',
+          payload: { confirmedAt: '2026-02-15T00:00:00.000Z' },
+        }),
+      },
+    }
+    const error = Effect.runSync(Effect.flip(decodePushEnvelope(envelope)))
+    expect(error).toBeInstanceOf(InvalidPushEnvelopeError)
+  })
+})
