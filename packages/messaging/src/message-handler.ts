@@ -108,7 +108,7 @@ export const createSqlProjectionApplier =
 export const handleMessage = <R>(
   options: HandleMessageOptions<R>,
   message: ReceivedMessage,
-): Effect.Effect<void, never, R> => {
+): Effect.Effect<void, unknown, R> => {
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
 
   return options.applier(message).pipe(

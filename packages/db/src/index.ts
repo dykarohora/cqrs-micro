@@ -1,5 +1,6 @@
 // client
 export { PgClientLive } from './client.js'
+export { SqlClient } from '@effect/sql'
 
 // event store
 export { EventStore } from './event-store/event-store.js'
