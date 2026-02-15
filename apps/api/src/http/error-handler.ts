@@ -1,6 +1,5 @@
 import { Effect } from 'effect'
 import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
-import type { VersionRequiredError } from './version.js'
 
 const errorTag = (e: unknown): string | undefined =>
   typeof e === 'object' && e !== null && '_tag' in e ? (e as { _tag: string })._tag : undefined
@@ -60,8 +59,4 @@ export const toHttpResponse = (error: unknown) => {
   return HttpServerResponse.json({ error: 'Internal Server Error' }, { status: 500 })
 }
 
-export const handleError = (error: unknown) =>
-  Effect.flatMap(
-    Effect.succeed(error),
-    (e) => toHttpResponse(e),
-  )
+export const handleError = (error: unknown) => toHttpResponse(error)

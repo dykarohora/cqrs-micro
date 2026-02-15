@@ -9,35 +9,24 @@ import {
   InventoryCommands,
   InventoryEvents,
   forInventory,
+  wrapEvents,
 } from '@cqrs-micro/core'
 import { EventStore } from '@cqrs-micro/db'
 import { executeUpdate, loadOrInit } from '../command-handler.js'
 import {
   parseIfMatch,
   etagHeader,
-  requireIfMatchHeader,
   InvalidIfMatchError,
   PreconditionFailedError,
 } from '../http/version.js'
 import { handleError } from '../http/error-handler.js'
-import { wrapEvents } from '@cqrs-micro/core'
+import { requireIfMatch, commandResult } from '../http/request-helpers.js'
 
 // Inventory.decide はオーバーロードで定義されているため、union 型のコマンドを受け付けるよう型を合わせる
 const inventoryDecide = Inventory.decide as (
   command: InventoryCommands.InventoryCommand,
   state: Inventory.InventoryState,
 ) => Effect.Effect<readonly InventoryEvents.InventoryEvent[], any>
-
-const requireIfMatch = (req: HttpServerRequest.HttpServerRequest) => {
-  const header = Option.getOrUndefined(Headers.get(req.headers, 'if-match'))
-  return requireIfMatchHeader(header)
-}
-
-const commandResult = (result: { streamId: string; version: number }) =>
-  HttpServerResponse.json(
-    { streamId: result.streamId, version: result.version },
-    { status: 201, headers: Headers.fromInput({ etag: etagHeader(result.version) }) },
-  )
 
 const ReceiveStockBody = Schema.Struct({
   warehouseId: Schema.String,

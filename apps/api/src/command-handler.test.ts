@@ -1,35 +1,9 @@
-import { Effect, Layer } from 'effect'
+import { Effect, Exit, Layer } from 'effect'
 import { describe, expect, it } from 'vitest'
-import {
-  AggregateNotFoundError,
-  ConcurrencyError,
-  type DomainEvent,
-} from '@cqrs-micro/core'
+import { AggregateNotFoundError } from '@cqrs-micro/core'
 import { AggregateRepository } from '@cqrs-micro/db'
-import { EventStore } from '@cqrs-micro/db'
 import { executeCreate, executeUpdate, loadOrInit } from './command-handler.js'
-
-const makeDomainEvent = (overrides: Partial<DomainEvent> = {}): DomainEvent => ({
-  eventId: 'evt-1',
-  eventType: 'TestEvent',
-  streamId: 'Test-1',
-  payload: { _tag: 'TestEvent' },
-  metadata: {},
-  occurredAt: new Date(),
-  ...overrides,
-})
-
-const makeEventStoreMock = (opts: {
-  appendResult?: { newVersion: number }
-  appendError?: ConcurrencyError
-} = {}) =>
-  Layer.succeed(EventStore, {
-    appendToStream: (_streamId, _events, _expectedVersion) =>
-      opts.appendError
-        ? Effect.fail(opts.appendError)
-        : Effect.succeed(opts.appendResult ?? { newVersion: 1 }),
-    readStream: (_streamId) => Effect.succeed([]),
-  })
+import { PreconditionFailedError } from './http/version.js'
 
 const makeRepoMock = (opts: {
   loadResult?: { state: unknown; version: number }
@@ -46,8 +20,8 @@ const makeRepoMock = (opts: {
   })
 
 describe('executeCreate', () => {
-  it('decide でイベントを生成し、EventStore に保存して 201 を返す', async () => {
-    const layer = makeEventStoreMock({ appendResult: { newVersion: 1 } })
+  it('decide でイベントを生成し、AggregateRepository.save で保存して 201 を返す', async () => {
+    const layer = makeRepoMock({ saveResult: { newVersion: 1 } })
 
     const result = await Effect.runPromise(
       executeCreate({
@@ -64,7 +38,7 @@ describe('executeCreate', () => {
   })
 
   it('decide が失敗したらエラーが伝播する', async () => {
-    const layer = makeEventStoreMock()
+    const layer = makeRepoMock()
 
     const exit = await Effect.runPromiseExit(
       executeCreate({
@@ -81,10 +55,10 @@ describe('executeCreate', () => {
 
 describe('executeUpdate', () => {
   it('正常に更新して結果を返す', async () => {
-    const layer = Layer.mergeAll(
-      makeRepoMock({ loadResult: { state: { status: 'Draft' }, version: 3 }, saveResult: { newVersion: 4 } }),
-      makeEventStoreMock(),
-    )
+    const layer = makeRepoMock({
+      loadResult: { state: { status: 'Draft' }, version: 3 },
+      saveResult: { newVersion: 4 },
+    })
 
     const result = await Effect.runPromise(
       executeUpdate({
@@ -103,10 +77,9 @@ describe('executeUpdate', () => {
   })
 
   it('If-Match バージョンが不一致なら PreconditionFailedError', async () => {
-    const layer = Layer.mergeAll(
-      makeRepoMock({ loadResult: { state: { status: 'Draft' }, version: 5 } }),
-      makeEventStoreMock(),
-    )
+    const layer = makeRepoMock({
+      loadResult: { state: { status: 'Draft' }, version: 5 },
+    })
 
     const exit = await Effect.runPromiseExit(
       executeUpdate({
@@ -120,15 +93,16 @@ describe('executeUpdate', () => {
     )
 
     expect(exit._tag).toBe('Failure')
+    if (Exit.isFailure(exit)) {
+      const error = exit.cause._tag === 'Fail' ? exit.cause.error : undefined
+      expect(error).toBeInstanceOf(PreconditionFailedError)
+    }
   })
 })
 
 describe('loadOrInit', () => {
   it('集約が存在すれば load した状態を返す', async () => {
-    const layer = Layer.mergeAll(
-      makeRepoMock({ loadResult: { state: { qty: 10 }, version: 2 } }),
-      makeEventStoreMock(),
-    )
+    const layer = makeRepoMock({ loadResult: { state: { qty: 10 }, version: 2 } })
 
     const result = await Effect.runPromise(
       loadOrInit('Inv-1', { qty: 0 }, (s: any, _e: any) => s).pipe(Effect.provide(layer)),
@@ -139,10 +113,9 @@ describe('loadOrInit', () => {
   })
 
   it('集約が存在しなければ初期状態 + version 0 を返す', async () => {
-    const layer = Layer.mergeAll(
-      makeRepoMock({ loadError: new AggregateNotFoundError({ streamId: 'Inv-1' }) }),
-      makeEventStoreMock(),
-    )
+    const layer = makeRepoMock({
+      loadError: new AggregateNotFoundError({ streamId: 'Inv-1' }),
+    })
 
     const result = await Effect.runPromise(
       loadOrInit('Inv-1', { qty: 0 }, (s: any, _e: any) => s).pipe(Effect.provide(layer)),

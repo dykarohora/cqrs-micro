@@ -1,9 +1,10 @@
-import { Config, Effect, Layer } from 'effect'
+import { Config, Layer } from 'effect'
 import { createServer } from 'node:http'
 import * as HttpRouter from '@effect/platform/HttpRouter'
 import * as HttpServer from '@effect/platform/HttpServer'
 import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
 import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
+import { NodeRuntime } from '@effect/platform-node'
 import { PgClientLive, PgEventStoreLive, PgAggregateRepositoryLive } from '@cqrs-micro/db'
 import { orderRoutes } from './routes/order-routes.js'
 import { invoiceRoutes } from './routes/invoice-routes.js'
@@ -32,4 +33,4 @@ const ServerLayer = app.pipe(
   Layer.provide(DbLive),
 )
 
-Effect.runFork(Layer.launch(ServerLayer))
+NodeRuntime.runMain(Layer.launch(ServerLayer))

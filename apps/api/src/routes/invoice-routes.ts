@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import * as HttpRouter from '@effect/platform/HttpRouter'
 import * as HttpServerRequest from '@effect/platform/HttpServerRequest'
 import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
@@ -12,19 +12,9 @@ import {
   generateId,
 } from '@cqrs-micro/core'
 import { executeCreate, executeUpdate } from '../command-handler.js'
-import { etagHeader, requireIfMatchHeader } from '../http/version.js'
+import { etagHeader } from '../http/version.js'
 import { handleError } from '../http/error-handler.js'
-
-const requireIfMatch = (req: HttpServerRequest.HttpServerRequest) => {
-  const header = Option.getOrUndefined(Headers.get(req.headers, 'if-match'))
-  return requireIfMatchHeader(header)
-}
-
-const commandResult = (result: { streamId: string; version: number }) =>
-  HttpServerResponse.json(
-    { streamId: result.streamId, version: result.version },
-    { status: 201, headers: Headers.fromInput({ etag: etagHeader(result.version) }) },
-  )
+import { requireIfMatch, commandResult } from '../http/request-helpers.js'
 
 const IssueBody = Schema.Struct({
   orderId: Schema.String,

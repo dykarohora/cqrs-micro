@@ -1,10 +1,6 @@
 import { Effect } from 'effect'
-import {
-  AggregateNotFoundError,
-  wrapEvents,
-  unwrapEnvelopeEvolve,
-} from '@cqrs-micro/core'
-import { AggregateRepository, EventStore } from '@cqrs-micro/db'
+import { wrapEvents, unwrapEnvelopeEvolve } from '@cqrs-micro/core'
+import { AggregateRepository } from '@cqrs-micro/db'
 import { PreconditionFailedError } from './http/version.js'
 
 interface CreateOptions<Command, State, Event, E> {
@@ -27,10 +23,10 @@ export const executeCreate = <Command, State, Event, E>(
   opts: CreateOptions<Command, State, Event, E>,
 ) =>
   Effect.gen(function* () {
-    const store = yield* EventStore
+    const repo = yield* AggregateRepository
     const events = yield* opts.decide(opts.command, opts.initialState)
     const wrapped = yield* wrapEvents(opts.streamId, events)
-    const { newVersion } = yield* store.appendToStream(opts.streamId, wrapped, 0)
+    const { newVersion } = yield* repo.save(opts.streamId, wrapped, 0)
     return { status: 201 as const, streamId: opts.streamId, version: newVersion }
   })
 
