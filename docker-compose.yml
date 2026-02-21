@@ -1,0 +1,110 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cqrs-micro-postgres
+    environment:
+      POSTGRES_DB: cqrs_micro
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cqrs_micro"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  nats:
+    image: nats:2.10-alpine
+    container_name: cqrs-micro-nats
+    command: ["-c", "/etc/nats/nats.conf"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - ./docker/nats/jetstream.conf:/etc/nats/nats.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8222/healthz | grep -q ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: node:24-alpine
+    container_name: cqrs-micro-api
+    working_dir: /workspace
+    command: >
+      sh -lc "corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @cqrs-micro/api dev"
+    environment:
+      PORT: 3000
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DATABASE: cqrs_micro
+      PG_USER: postgres
+      PG_PASSWORD: postgres
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker-pull:
+    image: node:24-alpine
+    container_name: cqrs-micro-worker-pull
+    working_dir: /workspace
+    command: >
+      sh -lc "corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @cqrs-micro/worker-pull dev"
+    environment:
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DATABASE: cqrs_micro
+      PG_USER: postgres
+      PG_PASSWORD: postgres
+      NATS_URL: nats://nats:4222
+      NATS_STREAM: CQRS_EVENTS
+      NATS_SUBJECT: cqrs.events
+      NATS_CONSUMER: cqrs-worker-pull
+      MAX_ATTEMPTS: 10
+    volumes:
+      - .:/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+
+  worker-http:
+    image: node:24-alpine
+    container_name: cqrs-micro-worker-http
+    working_dir: /workspace
+    command: >
+      sh -lc "corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @cqrs-micro/worker-http dev"
+    environment:
+      PORT: 4000
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DATABASE: cqrs_micro
+      PG_USER: postgres
+      PG_PASSWORD: postgres
+    ports:
+      - "4000:4000"
+    volumes:
+      - .:/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+
