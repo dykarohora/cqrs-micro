@@ -15,6 +15,12 @@ curl -s http://127.0.0.1:3000
 curl -s http://127.0.0.1:4000/push -X POST -H 'content-type: application/json' -d '{}'
 ```
 
+`worker-pull` のメッセージング実装切替:
+
+- `MESSAGING_BACKEND=nats` (既定)
+- `MESSAGING_BACKEND=pubsub` (雛形のみ・未実装)
+- `MESSAGING_BACKEND=kafka` (雛形のみ・未実装)
+
 ## tsup ビルド
 
 ```bash

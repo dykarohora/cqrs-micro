@@ -75,6 +75,7 @@ services:
       NATS_STREAM: CQRS_EVENTS
       NATS_SUBJECT: cqrs.events
       NATS_CONSUMER: cqrs-worker-pull
+      MESSAGING_BACKEND: nats
       MAX_ATTEMPTS: 10
       DEV_ENSURE_STREAM: "true"
     depends_on:

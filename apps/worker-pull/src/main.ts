@@ -8,31 +8,27 @@ import {
 import { createSqlProjectionApplier, handleMessage } from '@cqrs-micro/messaging'
 import { Config, Effect } from 'effect'
 import { NodeRuntime } from '@effect/platform-node'
-import { NatsConfig, runConsumer, ensureStreamAndConsumer } from './nats-consumer.js'
+import { MessageSourceLive } from './message-source.js'
 import { createNatsDlq } from './nats-dlq.js'
 
 const projectors = [orderProjector, invoiceProjector, inventoryProjector] as const
 const applier = createSqlProjectionApplier(projectors)
 
 const program = Effect.gen(function* () {
-  const url = yield* NatsConfig.url
-  const maxAttempts = yield* NatsConfig.maxAttempts
-  const stream = yield* NatsConfig.stream
-  const consumer = yield* NatsConfig.consumer
-  const devEnsure = yield* Config.string('DEV_ENSURE_STREAM').pipe(Config.withDefault(''))
+  const maxAttempts = yield* Config.number('MAX_ATTEMPTS').pipe(Config.withDefault(10))
+  const source = yield* MessageSourceLive
+  const url = yield* Config.string('NATS_URL').pipe(Config.withDefault('nats://127.0.0.1:4222'))
 
   const nc = yield* Effect.tryPromise(() => connect({ servers: url }))
   const dlq = createNatsDlq(nc)
 
-  if (devEnsure === 'true') {
-    yield* ensureStreamAndConsumer(nc, stream, consumer, ['cqrs.events'])
-  }
+  yield* source.setup
 
-  yield* runConsumer((message) =>
+  yield* source.run((message) =>
     Effect.gen(function* () {
       yield* Effect.sync(() =>
         console.log(
-          `[worker-pull] received eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion} attempts=${message.attempts}`,
+          `[worker-pull/${source.backend}] received eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion} attempts=${message.attempts}`,
         ),
       )
 
@@ -42,7 +38,7 @@ const program = Effect.gen(function* () {
 
       yield* Effect.sync(() =>
         console.log(
-          `[worker-pull] handled eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion}`,
+          `[worker-pull/${source.backend}] handled eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion}`,
         ),
       )
     }),

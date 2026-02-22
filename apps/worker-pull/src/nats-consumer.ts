@@ -121,7 +121,6 @@ export const NatsConfig = {
   url: Config.string('NATS_URL').pipe(Config.withDefault('nats://127.0.0.1:4222')),
   stream: Config.string('NATS_STREAM').pipe(Config.withDefault('CQRS_EVENTS')),
   consumer: Config.string('NATS_CONSUMER').pipe(Config.withDefault('cqrs-worker-pull')),
-  maxAttempts: Config.number('MAX_ATTEMPTS').pipe(Config.withDefault(10)),
 }
 
 export const runConsumer = (
