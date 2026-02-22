@@ -1,0 +1,19 @@
+FROM node:24-alpine AS builder
+WORKDIR /workspace
+
+RUN corepack enable
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY apps ./apps
+COPY packages ./packages
+
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @cqrs-micro/worker-pull build
+
+FROM node:24-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=builder /workspace/apps/worker-pull/dist ./dist
+
+CMD ["node", "--enable-source-maps", "dist/main.js"]

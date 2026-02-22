@@ -29,9 +29,23 @@ const program = Effect.gen(function* () {
   }
 
   yield* runConsumer((message) =>
-    handleMessage({ applier, dlq, maxAttempts }, message).pipe(
-      Effect.provide(PgClientLive),
-    ),
+    Effect.gen(function* () {
+      yield* Effect.sync(() =>
+        console.log(
+          `[worker-pull] received eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion} attempts=${message.attempts}`,
+        ),
+      )
+
+      yield* handleMessage({ applier, dlq, maxAttempts }, message).pipe(
+        Effect.provide(PgClientLive),
+      )
+
+      yield* Effect.sync(() =>
+        console.log(
+          `[worker-pull] handled eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion}`,
+        ),
+      )
+    }),
   )
 }).pipe(Effect.scoped)
 

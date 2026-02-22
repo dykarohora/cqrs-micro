@@ -29,34 +29,34 @@ export const toHttpResponse = (error: unknown) => {
   const tag = errorTag(error)
 
   if (tag === 'ParseError') {
-    return HttpServerResponse.json({ error: errorMessage(error) }, { status: 400 })
+    return HttpServerResponse.unsafeJson({ error: errorMessage(error) }, { status: 400 })
   }
   if (tag === 'InvalidIfMatchError') {
-    return HttpServerResponse.json({ error: 'Invalid If-Match header format' }, { status: 400 })
+    return HttpServerResponse.unsafeJson({ error: 'Invalid If-Match header format' }, { status: 400 })
   }
   if (tag === 'AggregateNotFoundError') {
-    return HttpServerResponse.json({ error: 'Not Found' }, { status: 404 })
+    return HttpServerResponse.unsafeJson({ error: 'Not Found' }, { status: 404 })
   }
   if (tag === 'ConcurrencyError') {
-    return HttpServerResponse.json({ error: 'Conflict', details: errorMessage(error) }, { status: 409 })
+    return HttpServerResponse.unsafeJson({ error: 'Conflict', details: errorMessage(error) }, { status: 409 })
   }
   if (tag === 'VersionRequiredError') {
-    return HttpServerResponse.json(
+    return HttpServerResponse.unsafeJson(
       { error: 'If-Match header is required for update operations' },
       { status: 428 },
     )
   }
   if (tag === 'PreconditionFailedError') {
-    return HttpServerResponse.json(
+    return HttpServerResponse.unsafeJson(
       { error: 'Version mismatch' },
       { status: 409 },
     )
   }
   if (tag && businessRuleErrors.has(tag)) {
-    return HttpServerResponse.json({ error: tag, details: errorMessage(error) }, { status: 400 })
+    return HttpServerResponse.unsafeJson({ error: tag, details: errorMessage(error) }, { status: 400 })
   }
 
-  return HttpServerResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  return HttpServerResponse.unsafeJson({ error: 'Internal Server Error' }, { status: 500 })
 }
 
 export const handleError = (error: unknown) => toHttpResponse(error)

@@ -2,6 +2,14 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: cqrs-micro-postgres
+    command:
+      - "postgres"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_replication_slots=10"
+      - "-c"
+      - "max_wal_senders=10"
     environment:
       POSTGRES_DB: cqrs_micro
       POSTGRES_USER: postgres
@@ -33,13 +41,11 @@ services:
       retries: 20
 
   api:
-    image: node:24-alpine
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    image: cqrs-micro-api:latest
     container_name: cqrs-micro-api
-    working_dir: /workspace
-    command: >
-      sh -lc "corepack enable &&
-      pnpm install --frozen-lockfile &&
-      pnpm --filter @cqrs-micro/api dev"
     environment:
       PORT: 3000
       PG_HOST: postgres
@@ -49,20 +55,16 @@ services:
       PG_PASSWORD: postgres
     ports:
       - "3000:3000"
-    volumes:
-      - .:/workspace
     depends_on:
       postgres:
         condition: service_healthy
 
   worker-pull:
-    image: node:24-alpine
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker-pull
+    image: cqrs-micro-worker-pull:latest
     container_name: cqrs-micro-worker-pull
-    working_dir: /workspace
-    command: >
-      sh -lc "corepack enable &&
-      pnpm install --frozen-lockfile &&
-      pnpm --filter @cqrs-micro/worker-pull dev"
     environment:
       PG_HOST: postgres
       PG_PORT: 5432
@@ -74,8 +76,19 @@ services:
       NATS_SUBJECT: cqrs.events
       NATS_CONSUMER: cqrs-worker-pull
       MAX_ATTEMPTS: 10
+      DEV_ENSURE_STREAM: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+
+  debezium:
+    image: quay.io/debezium/server:2.7
+    container_name: cqrs-micro-debezium
     volumes:
-      - .:/workspace
+      - ./docker/debezium/application.properties:/debezium/conf/application.properties:ro
+      - debezium-data:/debezium/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -83,13 +96,11 @@ services:
         condition: service_healthy
 
   worker-http:
-    image: node:24-alpine
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker-http
+    image: cqrs-micro-worker-http:latest
     container_name: cqrs-micro-worker-http
-    working_dir: /workspace
-    command: >
-      sh -lc "corepack enable &&
-      pnpm install --frozen-lockfile &&
-      pnpm --filter @cqrs-micro/worker-http dev"
     environment:
       PORT: 4000
       PG_HOST: postgres
@@ -99,12 +110,10 @@ services:
       PG_PASSWORD: postgres
     ports:
       - "4000:4000"
-    volumes:
-      - .:/workspace
     depends_on:
       postgres:
         condition: service_healthy
 
 volumes:
   pgdata:
-
+  debezium-data:

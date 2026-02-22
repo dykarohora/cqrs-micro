@@ -55,6 +55,31 @@ describe('decodeJsMsg', () => {
 
     expect(() => decodeJsMsg(msg)).toThrow()
   })
+
+  it('Debezium の schema/payload 形式をデコードできる', () => {
+    const debeziumMsg = {
+      schema: { type: 'struct' },
+      payload: {
+        outbox_id: 1,
+        event_id: 'evt-2',
+        stream_id: 'Inventory-w-1-sku-apple',
+        stream_version: 2,
+        event_type: 'StockReceived',
+        payload: '{"_tag":"StockReceived","quantity":3}',
+        occurred_at: '2026-02-22T12:00:00.000Z',
+        published_at: null,
+      },
+    }
+    const msg = makeMockJsMsg(debeziumMsg)
+
+    const decoded = decodeJsMsg(msg)
+    expect(decoded.eventId).toBe('evt-2')
+    expect(decoded.streamId).toBe('Inventory-w-1-sku-apple')
+    expect(decoded.streamVersion).toBe(2)
+    expect(decoded.eventType).toBe('StockReceived')
+    expect(decoded.payload).toEqual({ _tag: 'StockReceived', quantity: 3 })
+    expect(decoded.occurredAt).toBe('2026-02-22T12:00:00.000Z')
+  })
 })
 
 describe('toReceivedMessage', () => {

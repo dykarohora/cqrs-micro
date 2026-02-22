@@ -14,8 +14,86 @@ export type JetStreamEnvelope = {
   readonly metadata?: Record<string, unknown>
 }
 
-export const decodeJsMsg = (msg: JsMsg): JetStreamEnvelope =>
-  JSON.parse(new TextDecoder().decode(msg.data)) as JetStreamEnvelope
+type OutboxRecord = {
+  readonly event_id: string
+  readonly stream_id: string
+  readonly stream_version: number
+  readonly event_type: string
+  readonly occurred_at?: string
+  readonly payload: unknown
+  readonly metadata?: Record<string, unknown> | string
+}
+
+type DebeziumEnvelope = {
+  readonly payload: unknown
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const hasString = (obj: Record<string, unknown>, key: string): boolean =>
+  key in obj && typeof obj[key] === 'string'
+
+const hasNumber = (obj: Record<string, unknown>, key: string): boolean =>
+  key in obj && typeof obj[key] === 'number'
+
+const isJetStreamEnvelope = (value: unknown): value is JetStreamEnvelope =>
+  isObject(value)
+  && hasString(value, 'eventId')
+  && hasString(value, 'streamId')
+  && hasNumber(value, 'streamVersion')
+  && hasString(value, 'eventType')
+  && 'payload' in value
+
+const isOutboxRecord = (value: unknown): value is OutboxRecord =>
+  isObject(value)
+  && hasString(value, 'event_id')
+  && hasString(value, 'stream_id')
+  && hasNumber(value, 'stream_version')
+  && hasString(value, 'event_type')
+  && 'payload' in value
+
+const isDebeziumEnvelope = (value: unknown): value is DebeziumEnvelope =>
+  isObject(value) && 'payload' in value
+
+const parseJsonIfString = (value: unknown): unknown => {
+  if (typeof value !== 'string') {
+    return value
+  }
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    return value
+  }
+}
+
+const outboxToEnvelope = (record: OutboxRecord): JetStreamEnvelope => ({
+  eventId: record.event_id,
+  streamId: record.stream_id,
+  streamVersion: record.stream_version,
+  eventType: record.event_type,
+  payload: parseJsonIfString(record.payload),
+  ...(record.occurred_at ? { occurredAt: record.occurred_at } : {}),
+  ...(record.metadata && isObject(parseJsonIfString(record.metadata))
+    ? { metadata: parseJsonIfString(record.metadata) as Record<string, unknown> }
+    : {}),
+})
+
+export const decodeJsMsg = (msg: JsMsg): JetStreamEnvelope => {
+  const parsed = JSON.parse(new TextDecoder().decode(msg.data)) as unknown
+
+  if (isJetStreamEnvelope(parsed)) {
+    return parsed
+  }
+  if (isOutboxRecord(parsed)) {
+    return outboxToEnvelope(parsed)
+  }
+  if (isDebeziumEnvelope(parsed) && isOutboxRecord(parsed.payload)) {
+    return outboxToEnvelope(parsed.payload)
+  }
+
+  throw new Error('Unsupported message format')
+}
 
 export const toReceivedMessage = (msg: JsMsg): ReceivedMessage => {
   const envelope = decodeJsMsg(msg)

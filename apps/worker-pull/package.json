@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/main.ts",
+    "build": "tsup --config tsup.config.ts",
     "start": "node --enable-source-maps dist/main.js",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
@@ -14,12 +15,13 @@
     "@cqrs-micro/db": "workspace:*",
     "@cqrs-micro/messaging": "workspace:*",
     "@effect/platform-node": "^0.104.1",
-    "nats": "^2.29.3",
-    "effect": "^3.19.17"
+    "effect": "^3.19.17",
+    "nats": "^2.29.3"
   },
   "devDependencies": {
     "@effect/vitest": "^0.27.0",
     "@types/node": "^25.1.0",
+    "tsup": "^8.5.1",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "vitest": "^3.2.0"

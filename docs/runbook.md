@@ -15,6 +15,24 @@ curl -s http://127.0.0.1:3000
 curl -s http://127.0.0.1:4000/push -X POST -H 'content-type: application/json' -d '{}'
 ```
 
+## tsup ビルド
+
+```bash
+cd cqrs-micro
+pnpm run build:api
+pnpm run build:worker-pull
+pnpm run build:worker-http
+```
+
+## Docker イメージビルド
+
+```bash
+cd cqrs-micro
+pnpm run docker:build:api
+pnpm run docker:build:worker-pull
+pnpm run docker:build:worker-http
+```
+
 ## E2E実行
 
 前提: `docker compose up -d` 済み
@@ -37,4 +55,3 @@ pnpm --filter @cqrs-micro/e2e test:e2e
 cd cqrs-micro
 docker compose down
 ```
-
