@@ -2,27 +2,26 @@ import { HttpApiBuilder } from '@effect/platform'
 import * as Headers from '@effect/platform/Headers'
 import * as SqlClient from '@effect/sql/SqlClient'
 import { Invoice, InvoiceCommands, forInvoice, generateId } from '@cqrs-micro/core'
-import { CqrsApi, IssueInvoiceBody, PayInvoiceBody, VoidInvoiceBody } from '@cqrs-micro/contracts'
+import { CqrsApi } from '@cqrs-micro/contracts'
 import { Effect } from 'effect'
 import { executeCreate, executeUpdate } from '../command-handler.js'
 import { handleError } from '../http/error-handler.js'
 import { etagHeader, requireIfMatchHeader } from '../http/version.js'
-import { commandResultResponse, decodeJsonBody, jsonResponse } from './common.js'
+import { commandResultResponse, jsonResponse } from './common.js'
 
 export const invoicesCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesCommands', (handlers) =>
   handlers
-    .handleRaw('issueInvoice', ({ request }) =>
+    .handle('issueInvoice', ({ payload }) =>
       Effect.gen(function* () {
-        const body = yield* decodeJsonBody(request, IssueInvoiceBody)
         const invoiceId = yield* generateId
         const streamId = forInvoice(invoiceId)
         const command = new InvoiceCommands.Issue({
           invoiceId,
-          orderId: body.orderId,
-          invoiceNumber: body.invoiceNumber,
-          lines: body.lines,
-          currency: body.currency,
-          dueDate: body.dueDate,
+          orderId: payload.orderId,
+          invoiceNumber: payload.invoiceNumber,
+          lines: payload.lines,
+          currency: payload.currency,
+          dueDate: payload.dueDate,
         })
         const result = yield* executeCreate({
           streamId,
@@ -33,12 +32,11 @@ export const invoicesCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invoices
         return commandResultResponse(result)
       }).pipe(Effect.catchAll(handleError)),
     )
-    .handleRaw('payInvoice', ({ request, path, headers }) =>
+    .handle('payInvoice', ({ payload, path, headers }) =>
       Effect.gen(function* () {
-        const body = yield* decodeJsonBody(request, PayInvoiceBody)
         const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
         const streamId = forInvoice(path.id)
-        const command = new InvoiceCommands.Pay({ amount: body.amount })
+        const command = new InvoiceCommands.Pay({ amount: payload.amount })
         const result = yield* executeUpdate({
           streamId,
           ifMatchVersion,
@@ -50,12 +48,11 @@ export const invoicesCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invoices
         return commandResultResponse(result)
       }).pipe(Effect.catchAll(handleError)),
     )
-    .handleRaw('voidInvoice', ({ request, path, headers }) =>
+    .handle('voidInvoice', ({ payload, path, headers }) =>
       Effect.gen(function* () {
-        const body = yield* decodeJsonBody(request, VoidInvoiceBody)
         const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
         const streamId = forInvoice(path.id)
-        const command = new InvoiceCommands.Void({ reason: body.reason })
+        const command = new InvoiceCommands.Void({ reason: payload.reason })
         const result = yield* executeUpdate({
           streamId,
           ifMatchVersion,
@@ -71,7 +68,7 @@ export const invoicesCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invoices
 
 export const invoicesQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesQueries', (handlers) =>
   handlers
-    .handleRaw('getInvoice', ({ path }) =>
+    .handle('getInvoice', ({ path }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const invoices = yield* sql`SELECT * FROM invoices WHERE id = ${path.id}`
@@ -88,7 +85,7 @@ export const invoicesQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesQ
         )
       }).pipe(Effect.catchAll(handleError)),
     )
-    .handleRaw('listInvoices', ({ urlParams }) =>
+    .handle('listInvoices', ({ urlParams }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const status = urlParams.status

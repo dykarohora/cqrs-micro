@@ -1,20 +1,20 @@
+import { CqrsApi } from '@cqrs-micro/contracts'
+import { forInventory, Inventory, InventoryCommands, type InventoryEvents, wrapEvents } from '@cqrs-micro/core'
+import { EventStore } from '@cqrs-micro/db'
 import { HttpApiBuilder } from '@effect/platform'
 import * as Headers from '@effect/platform/Headers'
 import * as SqlClient from '@effect/sql/SqlClient'
-import { Inventory, InventoryCommands, InventoryEvents, forInventory, wrapEvents } from '@cqrs-micro/core'
-import { CqrsApi, ReceiveStockBody, ReleaseBody, ReserveBody, ShipStockBody } from '@cqrs-micro/contracts'
-import { EventStore } from '@cqrs-micro/db'
 import { Effect } from 'effect'
 import { executeUpdate, loadOrInit } from '../command-handler.js'
 import { handleError } from '../http/error-handler.js'
 import {
+  etagHeader,
   InvalidIfMatchError,
   PreconditionFailedError,
-  etagHeader,
   parseIfMatch,
   requireIfMatchHeader,
 } from '../http/version.js'
-import { commandResultResponse, decodeJsonBody, jsonResponse } from './common.js'
+import { commandResultResponse, jsonResponse } from './common.js'
 
 const inventoryDecide = Inventory.decide as (
   command: InventoryCommands.InventoryCommand,
@@ -23,22 +23,17 @@ const inventoryDecide = Inventory.decide as (
 
 export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryCommands', (handlers) =>
   handlers
-    .handleRaw('receiveStock', ({ request, headers }) =>
+    .handle('receiveStock', ({ payload, headers }) =>
       Effect.gen(function* () {
-        const body = yield* decodeJsonBody(request, ReceiveStockBody)
-        const streamId = forInventory(body.warehouseId, body.productId)
+        const streamId = forInventory(payload.warehouseId, payload.productId)
         const command = new InventoryCommands.ReceiveStock({
-          warehouseId: body.warehouseId,
-          productId: body.productId,
-          quantity: body.quantity,
-          reference: body.reference,
+          warehouseId: payload.warehouseId,
+          productId: payload.productId,
+          quantity: payload.quantity,
+          reference: payload.reference,
         })
 
-        const { state, version: currentVersion } = yield* loadOrInit(
-          streamId,
-          Inventory.initialState,
-          Inventory.evolve,
-        )
+        const { state, version: currentVersion } = yield* loadOrInit(streamId, Inventory.initialState, Inventory.evolve)
 
         const ifMatchHeader = headers['if-match']
         const ifMatchVersion = parseIfMatch(ifMatchHeader)
@@ -47,9 +42,7 @@ export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invento
         }
 
         if (ifMatchVersion !== undefined && ifMatchVersion !== currentVersion) {
-          return yield* Effect.fail(
-            new PreconditionFailedError({ expected: ifMatchVersion, actual: currentVersion }),
-          )
+          return yield* Effect.fail(new PreconditionFailedError({ expected: ifMatchVersion, actual: currentVersion }))
         }
 
         const events = yield* inventoryDecide(command, state)
@@ -60,14 +53,13 @@ export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invento
         return commandResultResponse({ streamId, version: newVersion })
       }).pipe(Effect.catchAll(handleError)),
     )
-    .handleRaw('reserveStock', ({ request, headers }) =>
+    .handle('reserveStock', ({ payload, headers }) =>
       Effect.gen(function* () {
-        const body = yield* decodeJsonBody(request, ReserveBody)
         const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
-        const streamId = forInventory(body.warehouseId, body.productId)
+        const streamId = forInventory(payload.warehouseId, payload.productId)
         const command = new InventoryCommands.Reserve({
-          orderId: body.orderId,
-          quantity: body.quantity,
+          orderId: payload.orderId,
+          quantity: payload.quantity,
         })
         const result = yield* executeUpdate({
           streamId,
@@ -80,15 +72,14 @@ export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invento
         return commandResultResponse(result)
       }).pipe(Effect.catchAll(handleError)),
     )
-    .handleRaw('releaseStock', ({ request, headers }) =>
+    .handle('releaseStock', ({ payload, headers }) =>
       Effect.gen(function* () {
-        const body = yield* decodeJsonBody(request, ReleaseBody)
         const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
-        const streamId = forInventory(body.warehouseId, body.productId)
+        const streamId = forInventory(payload.warehouseId, payload.productId)
         const command = new InventoryCommands.Release({
-          orderId: body.orderId,
-          quantity: body.quantity,
-          reason: body.reason,
+          orderId: payload.orderId,
+          quantity: payload.quantity,
+          reason: payload.reason,
         })
         const result = yield* executeUpdate({
           streamId,
@@ -101,14 +92,13 @@ export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invento
         return commandResultResponse(result)
       }).pipe(Effect.catchAll(handleError)),
     )
-    .handleRaw('shipStock', ({ request, headers }) =>
+    .handle('shipStock', ({ payload, headers }) =>
       Effect.gen(function* () {
-        const body = yield* decodeJsonBody(request, ShipStockBody)
         const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
-        const streamId = forInventory(body.warehouseId, body.productId)
+        const streamId = forInventory(payload.warehouseId, payload.productId)
         const command = new InventoryCommands.ShipStock({
-          orderId: body.orderId,
-          quantity: body.quantity,
+          orderId: payload.orderId,
+          quantity: payload.quantity,
         })
         const result = yield* executeUpdate({
           streamId,
@@ -125,7 +115,7 @@ export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invento
 
 export const inventoryQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryQueries', (handlers) =>
   handlers
-    .handleRaw('listAvailability', ({ urlParams }) =>
+    .handle('listAvailability', ({ urlParams }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const warehouseId = urlParams.warehouseId
@@ -141,11 +131,7 @@ export const inventoryQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'inventor
           }
           const item = items[0]
           const version = item.version as number
-          return jsonResponse(
-            item,
-            200,
-            Headers.fromInput({ etag: etagHeader(version) }),
-          )
+          return jsonResponse(item, 200, Headers.fromInput({ etag: etagHeader(version) }))
         }
 
         const items = warehouseId
@@ -157,7 +143,7 @@ export const inventoryQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'inventor
         return jsonResponse({ items, total: items.length }, 200)
       }).pipe(Effect.catchAll(handleError)),
     )
-    .handleRaw('listInventoryLedger', ({ urlParams }) =>
+    .handle('listInventoryLedger', ({ urlParams }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const warehouseId = urlParams.warehouseId
