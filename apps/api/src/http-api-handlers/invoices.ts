@@ -1,107 +1,20 @@
-import { HttpApiBuilder } from '@effect/platform'
-import * as Headers from '@effect/platform/Headers'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { Invoice, InvoiceCommands, forInvoice, generateId } from '@cqrs-micro/core'
 import { CqrsApi } from '@cqrs-micro/contracts'
-import { Effect } from 'effect'
-import { executeCreate, executeUpdate } from '../command-handler.js'
-import { handleError } from '../http/error-handler.js'
-import { etagHeader, requireIfMatchHeader } from '../http/version.js'
-import { commandResultResponse, jsonResponse } from './common.js'
+import { HttpApiBuilder } from '@effect/platform'
+import { issueInvoiceHandler } from './invoices-commands/issue-invoice.js'
+import { payInvoiceHandler } from './invoices-commands/pay-invoice.js'
+import { voidInvoiceHandler } from './invoices-commands/void-invoice.js'
+import { getInvoiceHandler } from './invoices-queries/get-invoice.js'
+import { listInvoicesHandler } from './invoices-queries/list-invoices.js'
 
 export const invoicesCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesCommands', (handlers) =>
   handlers
-    .handle('issueInvoice', ({ payload }) =>
-      Effect.gen(function* () {
-        const invoiceId = yield* generateId
-        const streamId = forInvoice(invoiceId)
-        const command = new InvoiceCommands.Issue({
-          invoiceId,
-          orderId: payload.orderId,
-          invoiceNumber: payload.invoiceNumber,
-          lines: payload.lines,
-          currency: payload.currency,
-          dueDate: payload.dueDate,
-        })
-        const result = yield* executeCreate({
-          streamId,
-          command,
-          initialState: Invoice.initialState,
-          decide: Invoice.decide,
-        })
-        return commandResultResponse(result)
-      }).pipe(Effect.catchAll(handleError)),
-    )
-    .handle('payInvoice', ({ payload, path, headers }) =>
-      Effect.gen(function* () {
-        const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
-        const streamId = forInvoice(path.id)
-        const command = new InvoiceCommands.Pay({ amount: payload.amount })
-        const result = yield* executeUpdate({
-          streamId,
-          ifMatchVersion,
-          command,
-          initialState: Invoice.initialState,
-          evolve: Invoice.evolve,
-          decide: Invoice.decide,
-        })
-        return commandResultResponse(result)
-      }).pipe(Effect.catchAll(handleError)),
-    )
-    .handle('voidInvoice', ({ payload, path, headers }) =>
-      Effect.gen(function* () {
-        const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
-        const streamId = forInvoice(path.id)
-        const command = new InvoiceCommands.Void({ reason: payload.reason })
-        const result = yield* executeUpdate({
-          streamId,
-          ifMatchVersion,
-          command,
-          initialState: Invoice.initialState,
-          evolve: Invoice.evolve,
-          decide: Invoice.decide,
-        })
-        return commandResultResponse(result)
-      }).pipe(Effect.catchAll(handleError)),
-    ),
+    .handle('issueInvoice', issueInvoiceHandler)
+    .handle('payInvoice', payInvoiceHandler)
+    .handle('voidInvoice', voidInvoiceHandler),
 )
 
 export const invoicesQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesQueries', (handlers) =>
   handlers
-    .handle('getInvoice', ({ path }) =>
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
-        const invoices = yield* sql`SELECT * FROM invoices WHERE id = ${path.id}`
-        if (invoices.length === 0) {
-          return jsonResponse({ error: 'Not Found' }, 404)
-        }
-        const invoice = invoices[0]
-        const lines = yield* sql`SELECT * FROM invoice_lines WHERE invoice_id = ${path.id} ORDER BY id`
-        const version = invoice.version as number
-        return jsonResponse(
-          { ...invoice, lines },
-          200,
-          Headers.fromInput({ etag: etagHeader(version) }),
-        )
-      }).pipe(Effect.catchAll(handleError)),
-    )
-    .handle('listInvoices', ({ urlParams }) =>
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
-        const status = urlParams.status
-        const limit = urlParams.limit ?? 20
-        const offset = urlParams.offset ?? 0
-
-        const items = status
-          ? yield* sql`SELECT * FROM invoices WHERE status = ${status} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`
-          : yield* sql`SELECT * FROM invoices ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`
-
-        const countResult = status
-          ? yield* sql`SELECT count(*)::int as total FROM invoices WHERE status = ${status}`
-          : yield* sql`SELECT count(*)::int as total FROM invoices`
-
-        const total = countResult[0]?.total ?? 0
-        return jsonResponse({ items, total }, 200)
-      }).pipe(Effect.catchAll(handleError)),
-    ),
+    .handle('getInvoice', getInvoiceHandler)
+    .handle('listInvoices', listInvoicesHandler),
 )
