@@ -1,10 +1,10 @@
 import { Effect } from 'effect'
+import type { InventoryCommand, ReceiveStock, Release, Reserve, ShipStock } from './commands.js'
 import { InsufficientStockError, ReleaseExceedsReservedError, ShipExceedsReservedError } from './errors.js'
-import type { InventoryCommand } from './commands.js'
-import { ReceiveStock, Release, Reserve, ShipStock } from './commands.js'
 import type { InventoryEvent } from './events.js'
 import { StockReceived, StockReleased, StockReserved, StockShipped } from './events.js'
 
+/** 在庫集約の状態。 */
 export interface InventoryState {
   readonly warehouseId: string
   readonly productId: string
@@ -12,6 +12,7 @@ export interface InventoryState {
   readonly quantityReserved: number
 }
 
+/** 在庫集約の初期状態。 */
 export const initialState: InventoryState = {
   warehouseId: '',
   productId: '',
@@ -19,9 +20,15 @@ export const initialState: InventoryState = {
   quantityReserved: 0,
 }
 
+/** 利用可能在庫（onHand - reserved）を返す。 */
 export const available = (state: InventoryState): number => state.quantityOnHand - state.quantityReserved
 
-export function decide(command: ReceiveStock, state: InventoryState): Effect.Effect<readonly InventoryEvent[]>
+// biome-ignore format: _
+/** 在庫コマンドを評価して新しいイベントを決定する。 */
+export function decide(
+  command: ReceiveStock, 
+  state: InventoryState
+): Effect.Effect<readonly InventoryEvent[]>
 export function decide(
   command: Reserve,
   state: InventoryState,
@@ -51,17 +58,20 @@ export function decide(
           reference: command.reference,
         }),
       ])
-    case 'Reserve':
+    case 'Reserve': {
       if (available(state) < command.quantity) {
         return Effect.fail(new InsufficientStockError({ available: available(state), requested: command.quantity }))
       }
+
       return Effect.succeed([new StockReserved({ orderId: command.orderId, quantity: command.quantity })])
+    }
     case 'Release':
       if (state.quantityReserved < command.quantity) {
         return Effect.fail(
           new ReleaseExceedsReservedError({ reserved: state.quantityReserved, requested: command.quantity }),
         )
       }
+
       return Effect.succeed([
         new StockReleased({ orderId: command.orderId, quantity: command.quantity, reason: command.reason }),
       ])
@@ -71,10 +81,14 @@ export function decide(
           new ShipExceedsReservedError({ reserved: state.quantityReserved, requested: command.quantity }),
         )
       }
+
       return Effect.succeed([new StockShipped({ orderId: command.orderId, quantity: command.quantity })])
+    default:
+      return Effect.dieMessage(`${command satisfies never}`)
   }
 }
 
+/** 在庫イベントを状態へ反映する。 */
 export const evolve = (state: InventoryState, event: InventoryEvent): InventoryState => {
   switch (event._tag) {
     case 'StockReceived':
@@ -94,5 +108,7 @@ export const evolve = (state: InventoryState, event: InventoryEvent): InventoryS
         quantityOnHand: state.quantityOnHand - event.quantity,
         quantityReserved: state.quantityReserved - event.quantity,
       }
+    default:
+      throw new Error(`invalid event data: ${event satisfies never}`)
   }
 }

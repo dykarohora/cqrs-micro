@@ -2,6 +2,7 @@ import { Effect } from 'effect'
 import type { DomainEvent } from './domain-event.js'
 import { generateId } from './id.js'
 
+/** 強い型のペイロードを持つ保存イベント型。 */
 export type StoredEvent<Event> = DomainEvent & { readonly payload: Event }
 
 /** typed domain event -> DomainEvent エンベロープにラップ */

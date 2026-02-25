@@ -11,8 +11,10 @@ import {
 } from './errors.js'
 import type { OrderError } from './errors.js'
 
+/** 注文の状態種別。 */
 export type OrderStatus = 'Initial' | 'Draft' | 'Confirmed' | 'Shipped' | 'Cancelled'
 
+/** 注文明細。 */
 export interface OrderLine {
   readonly lineId: string
   readonly productId: string
@@ -21,6 +23,7 @@ export interface OrderLine {
   readonly unitPrice: number
 }
 
+/** 注文集約の状態。 */
 export interface OrderState {
   readonly id: string
   readonly customerId: string
@@ -34,6 +37,7 @@ export interface OrderState {
   readonly cancellationReason: string | null
 }
 
+/** 注文集約の初期状態。 */
 export const initialState: OrderState = {
   id: '',
   customerId: '',
@@ -47,6 +51,7 @@ export const initialState: OrderState = {
   cancellationReason: null,
 }
 
+/** 注文コマンドを評価して新しいイベントを決定する。 */
 export const decide = (command: OrderCommand, state: OrderState): Effect.Effect<readonly OrderEvent[], OrderError> => {
   switch (command._tag) {
     case 'CreateOrder':
@@ -90,6 +95,7 @@ export const decide = (command: OrderCommand, state: OrderState): Effect.Effect<
   }
 }
 
+/** 注文イベントを状態へ反映する。 */
 export const evolve = (state: OrderState, event: OrderEvent): OrderState => {
   switch (event._tag) {
     case 'OrderCreated':

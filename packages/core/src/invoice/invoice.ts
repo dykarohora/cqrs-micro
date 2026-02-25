@@ -6,8 +6,10 @@ import { InvoiceIssued, InvoicePaid, InvoiceVoided } from './events.js'
 import { InvoiceNotIssuedError, PaymentAmountMismatchError, InvoiceAlreadyIssuedError } from './errors.js'
 import type { InvoiceError } from './errors.js'
 
+/** 請求書の状態種別。 */
 export type InvoiceStatus = 'Initial' | 'Issued' | 'Paid' | 'Voided'
 
+/** 請求書集約の状態。 */
 export interface InvoiceState {
   readonly id: string
   readonly orderId: string
@@ -22,6 +24,7 @@ export interface InvoiceState {
   readonly voidReason: string | null
 }
 
+/** 請求書集約の初期状態。 */
 export const initialState: InvoiceState = {
   id: '',
   orderId: '',
@@ -36,6 +39,7 @@ export const initialState: InvoiceState = {
   voidReason: null,
 }
 
+/** 請求書コマンドを評価して新しいイベントを決定する。 */
 export const decide = (
   command: InvoiceCommand,
   state: InvoiceState,
@@ -77,6 +81,7 @@ export const decide = (
   }
 }
 
+/** 請求書イベントを状態へ反映する。 */
 export const evolve = (state: InvoiceState, event: InvoiceEvent): InvoiceState => {
   switch (event._tag) {
     case 'InvoiceIssued':
