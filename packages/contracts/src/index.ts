@@ -1,7 +1,7 @@
 import { HttpApi, OpenApi } from '@effect/platform'
-import { inventoryGroup } from './inventory.js'
-import { invoicesGroup } from './invoices.js'
-import { ordersGroup } from './orders.js'
+import { inventoryCommandsGroup, inventoryQueriesGroup } from './inventory.js'
+import { invoicesCommandsGroup, invoicesQueriesGroup } from './invoices.js'
+import { ordersCommandsGroup, ordersQueriesGroup } from './orders.js'
 
 export const CqrsApi = HttpApi.make('cqrs-micro').annotateContext(
   OpenApi.annotations({
@@ -10,9 +10,12 @@ export const CqrsApi = HttpApi.make('cqrs-micro').annotateContext(
     description: 'CQRS microservice API',
   }),
 )
-  .add(ordersGroup)
-  .add(invoicesGroup)
-  .add(inventoryGroup)
+  .add(ordersCommandsGroup)
+  .add(ordersQueriesGroup)
+  .add(invoicesCommandsGroup)
+  .add(invoicesQueriesGroup)
+  .add(inventoryCommandsGroup)
+  .add(inventoryQueriesGroup)
 
 export * from './common.js'
 export * from './orders.js'

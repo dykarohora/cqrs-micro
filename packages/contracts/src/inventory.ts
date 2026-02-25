@@ -43,7 +43,7 @@ export const ShipStockBody = Schema.Struct({
   quantity: Schema.Number.pipe(Schema.int(), Schema.greaterThan(0)),
 })
 
-export const inventoryGroup = HttpApiGroup.make('inventory')
+export const inventoryCommandsGroup = HttpApiGroup.make('inventoryCommands')
   .add(
     HttpApiEndpoint.post('receiveStock', '/receive')
       .setHeaders(IfMatchOptional)
@@ -68,6 +68,9 @@ export const inventoryGroup = HttpApiGroup.make('inventory')
       .setPayload(ShipStockBody)
       .addSuccess(CommandResult),
   )
+  .prefix('/api/inventory')
+
+export const inventoryQueriesGroup = HttpApiGroup.make('inventoryQueries')
   .add(
     HttpApiEndpoint.get('listAvailability', '/availability')
       .setUrlParams(AvailabilityParams)

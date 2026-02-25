@@ -28,7 +28,7 @@ export const CancelOrderBody = Schema.Struct({
   reason: Schema.String,
 })
 
-export const ordersGroup = HttpApiGroup.make('orders')
+export const ordersCommandsGroup = HttpApiGroup.make('ordersCommands')
   .add(
     HttpApiEndpoint.post('createOrder', '/')
       .setPayload(CreateOrderBody)
@@ -57,6 +57,9 @@ export const ordersGroup = HttpApiGroup.make('orders')
       .setPayload(CancelOrderBody)
       .addSuccess(CommandResult),
   )
+  .prefix('/api/orders')
+
+export const ordersQueriesGroup = HttpApiGroup.make('ordersQueries')
   .add(
     HttpApiEndpoint.get('getOrder')`/${idParam}`
       .addSuccess(Schema.Unknown),

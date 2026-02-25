@@ -25,7 +25,7 @@ export const VoidInvoiceBody = Schema.Struct({
   reason: Schema.String,
 })
 
-export const invoicesGroup = HttpApiGroup.make('invoices')
+export const invoicesCommandsGroup = HttpApiGroup.make('invoicesCommands')
   .add(
     HttpApiEndpoint.post('issueInvoice', '/')
       .setPayload(IssueInvoiceBody)
@@ -43,6 +43,9 @@ export const invoicesGroup = HttpApiGroup.make('invoices')
       .setPayload(VoidInvoiceBody)
       .addSuccess(CommandResult),
   )
+  .prefix('/api/invoices')
+
+export const invoicesQueriesGroup = HttpApiGroup.make('invoicesQueries')
   .add(
     HttpApiEndpoint.get('getInvoice')`/${idParam}`
       .addSuccess(Schema.Unknown),

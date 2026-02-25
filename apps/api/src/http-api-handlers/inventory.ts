@@ -21,7 +21,7 @@ const inventoryDecide = Inventory.decide as (
   state: Inventory.InventoryState,
 ) => Effect.Effect<readonly InventoryEvents.InventoryEvent[], any>
 
-export const inventoryGroupLive = HttpApiBuilder.group(CqrsApi, 'inventory', (handlers) =>
+export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryCommands', (handlers) =>
   handlers
     .handleRaw('receiveStock', ({ request, headers }) =>
       Effect.gen(function* () {
@@ -120,7 +120,11 @@ export const inventoryGroupLive = HttpApiBuilder.group(CqrsApi, 'inventory', (ha
         })
         return commandResultResponse(result)
       }).pipe(Effect.catchAll(handleError)),
-    )
+    ),
+)
+
+export const inventoryQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryQueries', (handlers) =>
+  handlers
     .handleRaw('listAvailability', ({ urlParams }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient

@@ -9,7 +9,7 @@ import { handleError } from '../http/error-handler.js'
 import { etagHeader, requireIfMatchHeader } from '../http/version.js'
 import { commandResultResponse, decodeJsonBody, jsonResponse } from './common.js'
 
-export const invoicesGroupLive = HttpApiBuilder.group(CqrsApi, 'invoices', (handlers) =>
+export const invoicesCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesCommands', (handlers) =>
   handlers
     .handleRaw('issueInvoice', ({ request }) =>
       Effect.gen(function* () {
@@ -66,7 +66,11 @@ export const invoicesGroupLive = HttpApiBuilder.group(CqrsApi, 'invoices', (hand
         })
         return commandResultResponse(result)
       }).pipe(Effect.catchAll(handleError)),
-    )
+    ),
+)
+
+export const invoicesQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesQueries', (handlers) =>
+  handlers
     .handleRaw('getInvoice', ({ path }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
