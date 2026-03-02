@@ -31,9 +31,9 @@ const codec = JSONCodec<{
 
 let lastOutboxId = 0
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number): Promise<void> => new Promise((resolve: any) : any => setTimeout(resolve, ms))
 
-const waitUntil = async (condition: () => Promise<boolean>, timeoutMs = 15000) => {
+const waitUntil = async (condition: () => Promise<boolean>, timeoutMs = 15000): Promise<void> => {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
     if (await condition()) return
@@ -47,7 +47,7 @@ const parseJson = async <T>(res: Response): Promise<T> => {
   return (text ? JSON.parse(text) : {}) as T
 }
 
-const publishOutboxNewEvents = async () => {
+const publishOutboxNewEvents = async (): Promise<void> => {
   const rows = await pg.query<{
     outbox_id: number
     event_id: string
@@ -82,18 +82,18 @@ const publishOutboxNewEvents = async () => {
   }
 }
 
-describeE2E('Phase6 E2E', () => {
-  beforeAll(async () => {
+describeE2E('Phase6 E2E', () : any => {
+  beforeAll(async (): Promise<any> => {
     await pg.connect()
     nc = await connect({ servers: natsUrl })
   })
 
-  afterAll(async () => {
+  afterAll(async (): Promise<any> => {
     await nc?.drain()
     await pg.end()
   })
 
-  it('正常系: 注文作成→明細追加→確定→出荷→Queryで確認', async () => {
+  it('正常系: 注文作成→明細追加→確定→出荷→Queryで確認', async (): Promise<any> => {
     const createRes = await fetch(`${apiBase}/api/orders`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -138,7 +138,7 @@ describeE2E('Phase6 E2E', () => {
 
     await publishOutboxNewEvents()
 
-    await waitUntil(async () => {
+    await waitUntil(async (): Promise<any> => {
       const queryRes = await fetch(`${apiBase}/api/orders/${orderId}`)
       if (queryRes.status !== 200) return false
       const queryJson = await parseJson<{ status: string; version: number }>(queryRes)
@@ -146,7 +146,7 @@ describeE2E('Phase6 E2E', () => {
     })
   })
 
-  it('重複系: 同一イベント再送でも read model が二重反映されない', async () => {
+  it('重複系: 同一イベント再送でも read model が二重反映されない', async (): Promise<any> => {
     const streamId = `Order-dup-${Date.now()}`
     const eventId = `evt-dup-${Date.now()}`
     const payload = {
@@ -181,7 +181,7 @@ describeE2E('Phase6 E2E', () => {
     nc.publish(natsSubject, codec.encode(envelope))
     nc.publish(natsSubject, codec.encode(envelope))
 
-    await waitUntil(async () => {
+    await waitUntil(async (): Promise<any> => {
       const rows = await pg.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM processed_events WHERE event_id = $1`,
         [eventId],
@@ -190,7 +190,7 @@ describeE2E('Phase6 E2E', () => {
     })
   })
 
-  it('順序乱れ: worker-http push は out-of-order で 500 を返す', async () => {
+  it('順序乱れ: worker-http push は out-of-order で 500 を返す', async (): Promise<any> => {
     const badStreamId = `Order-oo-${Date.now()}`
     const message = {
       message: {
@@ -217,7 +217,7 @@ describeE2E('Phase6 E2E', () => {
     expect(res.status).toBe(500)
   })
 
-  it('DLQ系: attempts閾値到達時は 200 で完了扱い', async () => {
+  it('DLQ系: attempts閾値到達時は 200 で完了扱い', async (): Promise<any> => {
     const badStreamId = `Order-dlq-${Date.now()}`
     const message = {
       message: {
@@ -244,4 +244,3 @@ describeE2E('Phase6 E2E', () => {
     expect(res.status).toBe(200)
   })
 })
-

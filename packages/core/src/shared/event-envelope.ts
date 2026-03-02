@@ -11,7 +11,7 @@ export const wrapEvents = (
   events: readonly { readonly _tag: string }[],
 ): Effect.Effect<readonly DomainEvent[]> =>
   Effect.all(
-    events.map((event) =>
+    events.map((event: any): Effect.Effect<DomainEvent> =>
       Effect.map(
         generateId,
         (eventId): DomainEvent => ({
@@ -29,5 +29,5 @@ export const wrapEvents = (
 /** DomainEvent.payload からドメインイベントを取り出して evolve に渡すアダプタ */
 export const unwrapEnvelopeEvolve =
   <State, Event>(evolve: (state: State, event: Event) => State): ((state: State, event: StoredEvent<Event>) => State) =>
-  (state, domainEvent) =>
+  (state, domainEvent: any): State =>
     evolve(state, domainEvent.payload)

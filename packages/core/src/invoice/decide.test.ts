@@ -3,28 +3,34 @@ import { describe, expect, it } from 'vitest'
 import { fold } from '../shared/decider.js'
 import { Issue, Pay, Void } from './commands.js'
 import { InvoiceIssued, InvoicePaid, InvoiceVoided } from './events.js'
-import { decide, evolve, initialState } from './invoice.js'
+import { decide, evolve, initialState, type InvoiceState } from './invoice.js'
 
 const invoiceId = 'inv-1'
 const orderId = 'o-1'
 const invoiceNumber = 'INV-001'
 const currency = 'JPY'
 const dueDate = '2026-02-28'
+type InvoiceLine = { readonly description: string; readonly quantity: number; readonly unitPrice: number }
+type NonEmptyLines = readonly [InvoiceLine, ...InvoiceLine[]]
 
-const issuedInvoice = (lines = [{ description: 'Widget x2', quantity: 2, unitPrice: 1000 }] as const) =>
+const issuedInvoice = (
+  lines: ReadonlyArray<InvoiceLine> = [
+    { description: 'Widget x2', quantity: 2, unitPrice: 1000 },
+  ],
+): InvoiceState =>
   fold(initialState, evolve, [
     new InvoiceIssued({
       invoiceId,
       orderId,
       invoiceNumber,
       lines,
-      totalAmount: lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0),
+      totalAmount: lines.reduce((sum, line: any) : any => sum + line.quantity * line.unitPrice, 0),
       currency,
       dueDate,
     }),
   ])
 
-const paidInvoice = () =>
+const paidInvoice = (): InvoiceState =>
   fold(initialState, evolve, [
     new InvoiceIssued({
       invoiceId,
@@ -38,7 +44,7 @@ const paidInvoice = () =>
     new InvoicePaid({ paidAt: '2026-02-01T00:00:00.000Z', paidAmount: 2000 }),
   ])
 
-const voidedInvoice = () =>
+const voidedInvoice = (): InvoiceState =>
   fold(initialState, evolve, [
     new InvoiceIssued({
       invoiceId,
@@ -52,9 +58,9 @@ const voidedInvoice = () =>
     new InvoiceVoided({ voidedAt: '2026-02-02T00:00:00.000Z', reason: '誤発行' }),
   ])
 
-describe('Invoice decide', () => {
-  describe('Issue', () => {
-    it.each([
+describe('Invoice decide', () : any => {
+  describe('Issue', () : any => {
+    const issueCases: ReadonlyArray<{ readonly lines: NonEmptyLines; readonly expectedTotal: number }> = [
       {
         lines: [{ description: 'free item', quantity: 1, unitPrice: 0 }],
         expectedTotal: 0,
@@ -70,7 +76,9 @@ describe('Invoice decide', () => {
         ],
         expectedTotal: 2600,
       },
-    ])('初期状態から InvoiceIssued が生成される (total=$expectedTotal)', ({ lines, expectedTotal }) => {
+    ]
+
+    it.each(issueCases)('初期状態から InvoiceIssued が生成される (total=$expectedTotal)', ({ lines, expectedTotal }: any) : any => {
       const events = Effect.runSync(decide(new Issue({ invoiceId, orderId, invoiceNumber, lines, currency, dueDate }), initialState))
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('InvoiceIssued')
@@ -86,12 +94,12 @@ describe('Invoice decide', () => {
       expect(events[0].dueDate).toBe(dueDate)
     })
 
-    it('発行済み状態では InvoiceAlreadyIssuedError で失敗する', () => {
+    it('発行済み状態では InvoiceAlreadyIssuedError で失敗する', () : any => {
       expect.assertions(1)
       Effect.runSync(
         decide(new Issue({ invoiceId, orderId, invoiceNumber, lines: [{ description: 'X', quantity: 1, unitPrice: 100 }], currency, dueDate }), issuedInvoice()).pipe(
-          Effect.catchTag('InvoiceAlreadyIssuedError', (error) =>
-            Effect.sync(() => {
+          Effect.catchTag('InvoiceAlreadyIssuedError', (error: any): Effect.Effect<void, never, never> =>
+            Effect.sync((): void => {
               expect(error.invoiceId).toBe(invoiceId)
             }),
           ),
@@ -100,8 +108,8 @@ describe('Invoice decide', () => {
     })
   })
 
-  describe('Pay', () => {
-    it('Issued状態で請求額ちょうどを支払える', () => {
+  describe('Pay', () : any => {
+    it('Issued状態で請求額ちょうどを支払える', () : any => {
       const events = Effect.runSync(decide(new Pay({ amount: 2000 }), issuedInvoice()))
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('InvoicePaid')
@@ -112,12 +120,12 @@ describe('Invoice decide', () => {
       expect(events[0].paidAt).toEqual(expect.any(String))
     })
 
-    it.each([1999, 2001])('金額不一致なら PaymentAmountMismatchError で失敗する (amount=%i)', (amount) => {
+    it.each([1999, 2001])('金額不一致なら PaymentAmountMismatchError で失敗する (amount=%i)', (amount: any) : any => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Pay({ amount }), issuedInvoice()).pipe(
-          Effect.catchTag('PaymentAmountMismatchError', (error) =>
-            Effect.sync(() => {
+          Effect.catchTag('PaymentAmountMismatchError', (error: any): Effect.Effect<void, never, never> =>
+            Effect.sync((): void => {
               expect(error.expected).toBe(2000)
               expect(error.actual).toBe(amount)
             }),
@@ -129,12 +137,12 @@ describe('Invoice decide', () => {
     it.each([
       { name: 'Paid', state: paidInvoice() },
       { name: 'Voided', state: voidedInvoice() },
-    ])('Issued以外(%s)の状態では InvoiceNotIssuedError で失敗する', ({ state }) => {
+    ])('Issued以外(%s)の状態では InvoiceNotIssuedError で失敗する', ({ state }: any) : any => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Pay({ amount: 2000 }), state).pipe(
-          Effect.catchTag('InvoiceNotIssuedError', (error) =>
-            Effect.sync(() => {
+          Effect.catchTag('InvoiceNotIssuedError', (error: any): Effect.Effect<void, never, never> =>
+            Effect.sync((): void => {
               expect(error.status).toBe(state.status)
               expect(error.action).toBe('pay')
             }),
@@ -144,8 +152,8 @@ describe('Invoice decide', () => {
     })
   })
 
-  describe('Void', () => {
-    it('Issued状態で無効化できる', () => {
+  describe('Void', () : any => {
+    it('Issued状態で無効化できる', () : any => {
       const reason = '誤発行'
       const events = Effect.runSync(decide(new Void({ reason }), issuedInvoice()))
       expect(events).toHaveLength(1)
@@ -160,12 +168,12 @@ describe('Invoice decide', () => {
     it.each([
       { name: 'Paid', state: paidInvoice() },
       { name: 'Voided', state: voidedInvoice() },
-    ])('Issued以外(%s)の状態では InvoiceNotIssuedError で失敗する', ({ state }) => {
+    ])('Issued以外(%s)の状態では InvoiceNotIssuedError で失敗する', ({ state }: any) : any => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Void({ reason: '取消' }), state).pipe(
-          Effect.catchTag('InvoiceNotIssuedError', (error) =>
-            Effect.sync(() => {
+          Effect.catchTag('InvoiceNotIssuedError', (error: any): Effect.Effect<void, never, never> =>
+            Effect.sync((): void => {
               expect(error.status).toBe(state.status)
               expect(error.action).toBe('void')
             }),

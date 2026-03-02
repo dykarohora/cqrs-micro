@@ -30,7 +30,7 @@ const routes = HttpRouter.empty.pipe(
 
       return yield* HttpServerResponse.json({ ok: true }, { status: 200 })
     }).pipe(
-      Effect.catchAll((error) => {
+      Effect.catchAll((error: any) => {
         if (hasTag(error, 'InvalidPushEnvelopeError')) {
           const e = error as { reason: string }
           return HttpServerResponse.json({ ignored: true, reason: e.reason }, { status: 200 })
@@ -48,7 +48,7 @@ const routes = HttpRouter.empty.pipe(
 )
 
 const ServerLive = NodeHttpServer.layerConfig(
-  () => createServer(),
+  (): ReturnType<typeof createServer> => createServer(),
   { port: Config.number('PORT').pipe(Config.withDefault(3001)) },
 )
 

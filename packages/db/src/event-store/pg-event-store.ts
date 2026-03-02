@@ -1,5 +1,6 @@
 import { Effect, Layer } from 'effect'
 import { SqlClient } from '@effect/sql'
+import type { SqlError } from '@effect/sql/SqlError'
 import * as PgClient from '@effect/sql-pg/PgClient'
 import { ConcurrencyError } from '@cqrs-micro/core'
 import type { DomainEvent } from '@cqrs-micro/core'
@@ -10,7 +11,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     const pg = yield* PgClient.PgClient
-    const getCurrentVersion = (streamId: string) =>
+    const getCurrentVersion = (streamId: string): Effect.Effect<number, SqlError> =>
       Effect.gen(function* () {
         const rows = yield* sql`
           SELECT COALESCE(MAX(stream_version), 0) AS current_version
@@ -21,7 +22,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
       })
 
     return {
-      appendToStream: (streamId, events, expectedVersion) =>
+      appendToStream: (streamId: string, events: readonly DomainEvent[], expectedVersion: number): any =>
         sql.withTransaction(
           Effect.gen(function* () {
             const currentVersion = yield* getCurrentVersion(streamId)
@@ -50,9 +51,9 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
             return { newVersion: version }
           }),
         ).pipe(
-          Effect.catchAll((e) => {
+          Effect.catchAll((e: any) : any => {
             if (e instanceof Error && e.message.includes('uq_events_stream_version')) {
-              return Effect.flatMap(getCurrentVersion(streamId), (actualVersion) =>
+              return Effect.flatMap(getCurrentVersion(streamId), (actualVersion: any) : any =>
                 Effect.fail(new ConcurrencyError({ streamId, expectedVersion, actualVersion })),
               )
             }
@@ -60,7 +61,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
           }),
         ),
 
-      readStream: (streamId, fromVersion = 0) =>
+      readStream: (streamId: string, fromVersion = 0): any =>
         Effect.gen(function* () {
           const rows = yield* sql`
             SELECT event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at

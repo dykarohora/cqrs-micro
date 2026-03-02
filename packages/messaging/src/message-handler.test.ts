@@ -18,26 +18,26 @@ const makeMessage = (overrides?: Partial<ReceivedMessage>): ReceivedMessage => (
   occurredAt: new Date('2026-02-14T00:00:00.000Z'),
   attempts: 1,
   receivedAt: new Date('2026-02-14T00:00:01.000Z'),
-  ack: () => Effect.void,
-  nack: () => Effect.void,
+  ack: () : any => Effect.void,
+  nack: () : any => Effect.void,
   ...overrides,
 })
 
-describe('handleMessage', () => {
-  it('成功時は ack する', () => {
+describe('handleMessage', () : any => {
+  it('成功時は ack する', () : any => {
     let acked = 0
     let nacked = 0
 
     const message = makeMessage({
-      ack: () => Effect.sync(() => void (acked += 1)),
-      nack: () => Effect.sync(() => void (nacked += 1)),
+      ack: () : any => Effect.sync(() : any => void (acked += 1)),
+      nack: () : any => Effect.sync(() : any => void (nacked += 1)),
     })
 
     Effect.runSync(
       handleMessage(
         {
-          applier: () => Effect.void,
-          dlq: { publish: () => Effect.void },
+          applier: () : any => Effect.void,
+          dlq: { publish: () : any => Effect.void },
         },
         message,
       ),
@@ -47,22 +47,22 @@ describe('handleMessage', () => {
     expect(nacked).toBe(0)
   })
 
-  it('失敗かつ attempts 未満なら nack する', () => {
+  it('失敗かつ attempts 未満なら nack する', () : any => {
     let acked = 0
     let nacked = 0
     let dlqCount = 0
 
     const message = makeMessage({
       attempts: 2,
-      ack: () => Effect.sync(() => void (acked += 1)),
-      nack: () => Effect.sync(() => void (nacked += 1)),
+      ack: () : any => Effect.sync(() : any => void (acked += 1)),
+      nack: () : any => Effect.sync(() : any => void (nacked += 1)),
     })
 
     Effect.runSync(
       handleMessage(
         {
-          applier: () => Effect.fail(new Error('projection failed')),
-          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
+          applier: () : any => Effect.fail(new Error('projection failed')),
+          dlq: { publish: () : any => Effect.sync(() : any => void (dlqCount += 1)) },
           maxAttempts: 10,
         },
         message,
@@ -74,7 +74,7 @@ describe('handleMessage', () => {
     expect(dlqCount).toBe(0)
   })
 
-  it('失敗かつ attempts 到達なら DLQ に送り ack する', () => {
+  it('失敗かつ attempts 到達なら DLQ に送り ack する', () : any => {
     let acked = 0
     let nacked = 0
 
@@ -82,18 +82,18 @@ describe('handleMessage', () => {
     const message = makeMessage({
       attempts: 10,
       receivedAt,
-      ack: () => Effect.sync(() => void (acked += 1)),
-      nack: () => Effect.sync(() => void (nacked += 1)),
+      ack: () : any => Effect.sync(() : any => void (acked += 1)),
+      nack: () : any => Effect.sync(() : any => void (nacked += 1)),
     })
 
     let capturedPayload: import('./dlq.js').DlqPayload | undefined
     Effect.runSync(
       handleMessage(
         {
-          applier: () => Effect.fail(new Error('projection failed')),
+          applier: () : any => Effect.fail(new Error('projection failed')),
           dlq: {
-            publish: (payload) =>
-              Effect.sync(() => {
+            publish: (payload: any) : any =>
+              Effect.sync(() : any => {
                 capturedPayload = payload
               }),
           },
@@ -114,20 +114,20 @@ describe('handleMessage', () => {
     expect(capturedPayload!.receivedAt).toBe(receivedAt.toISOString())
   })
 
-  it('maxAttempts 未指定時はデフォルト値 (10) が使われる', () => {
+  it('maxAttempts 未指定時はデフォルト値 (10) が使われる', () : any => {
     let nacked = 0
     let dlqCount = 0
 
     const message = makeMessage({
       attempts: DEFAULT_MAX_ATTEMPTS - 1,
-      nack: () => Effect.sync(() => void (nacked += 1)),
+      nack: () : any => Effect.sync(() : any => void (nacked += 1)),
     })
 
     Effect.runSync(
       handleMessage(
         {
-          applier: () => Effect.fail(new Error('fail')),
-          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
+          applier: () : any => Effect.fail(new Error('fail')),
+          dlq: { publish: () : any => Effect.sync(() : any => void (dlqCount += 1)) },
         },
         message,
       ),
@@ -137,20 +137,20 @@ describe('handleMessage', () => {
     expect(dlqCount).toBe(0)
   })
 
-  it('非 Error オブジェクトでも DLQ にエラー文字列が記録される', () => {
+  it('非 Error オブジェクトでも DLQ にエラー文字列が記録される', () : any => {
     const message = makeMessage({
       attempts: 10,
-      ack: () => Effect.void,
+      ack: () : any => Effect.void,
     })
 
     let capturedError = ''
     Effect.runSync(
       handleMessage(
         {
-          applier: () => Effect.fail('string error'),
+          applier: () : any => Effect.fail('string error'),
           dlq: {
-            publish: (payload) =>
-              Effect.sync(() => {
+            publish: (payload: any) : any =>
+              Effect.sync(() : any => {
                 capturedError = payload.error
               }),
           },
@@ -164,23 +164,23 @@ describe('handleMessage', () => {
   })
 })
 
-describe('selectProjector', () => {
+describe('selectProjector', () : any => {
   const projectorA = {
     eventTypes: ['OrderCreated'],
-    apply: () => Effect.void,
+    apply: () : any => Effect.void,
   } as Projector
 
   const projectorB = {
     eventTypes: ['InvoiceIssued'],
-    apply: () => Effect.void,
+    apply: () : any => Effect.void,
   } as Projector
 
-  it('eventType から projector を選べる', () => {
+  it('eventType から projector を選べる', () : any => {
     const found = selectProjector([projectorA, projectorB], 'InvoiceIssued')
     expect(found).toBe(projectorB)
   })
 
-  it('該当 projector がなければ undefined を返す', () => {
+  it('該当 projector がなければ undefined を返す', () : any => {
     const found = selectProjector([projectorA], 'StockShipped')
     expect(found).toBeUndefined()
   })

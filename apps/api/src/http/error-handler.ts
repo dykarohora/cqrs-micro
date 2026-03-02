@@ -25,7 +25,7 @@ const businessRuleErrors = new Set([
   'BusinessRuleViolationError',
 ])
 
-export const toHttpResponse = (error: unknown) => {
+export const toHttpResponse = (error: unknown): HttpServerResponse.HttpServerResponse => {
   const tag = errorTag(error)
 
   if (tag === 'ParseError') {
@@ -59,4 +59,4 @@ export const toHttpResponse = (error: unknown) => {
   return HttpServerResponse.unsafeJson({ error: 'Internal Server Error' }, { status: 500 })
 }
 
-export const handleError = (error: unknown) => toHttpResponse(error)
+export const handleError = (error: unknown): HttpServerResponse.HttpServerResponse => toHttpResponse(error)

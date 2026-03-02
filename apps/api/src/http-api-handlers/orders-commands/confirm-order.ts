@@ -11,8 +11,8 @@ export const confirmOrderHandler = HttpApiBuilder.handler(
   CqrsApi,
   'ordersCommands',
   'confirmOrder',
-  ({ path, headers }) =>
-    Effect.gen(function* () {
+  ({ path, headers }: any) : any =>
+    Effect.gen(function* () : any {
       const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
       const streamId = forOrder(path.id)
       const command = new OrderCommands.Confirm({})

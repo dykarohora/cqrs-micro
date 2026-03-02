@@ -17,7 +17,7 @@ const MessagingBackendConfig = Config.literal('nats', 'pubsub', 'kafka')('MESSAG
   Config.withDefault('nats'),
 )
 
-const UnsupportedBackendError = (backend: Exclude<MessagingBackend, 'nats'>) =>
+const UnsupportedBackendError = (backend: Exclude<MessagingBackend, 'nats'>): Error =>
   new Error(
     `[worker-pull] MESSAGING_BACKEND=${backend} は未実装です。現在は nats を使用してください。`,
   )
@@ -35,9 +35,9 @@ export const MessageSourceLive: Effect.Effect<MessageSource, ConfigError.ConfigE
       const setup =
         devEnsure === 'true'
           ? Effect.acquireUseRelease(
-              Effect.tryPromise(() => connect({ servers: url })),
-              (nc) => ensureStreamAndConsumer(nc, stream, consumer, ['cqrs.events']),
-              (nc) => Effect.tryPromise(() => nc.drain()).pipe(Effect.ignoreLogged),
+              Effect.tryPromise((): Promise<import('nats').NatsConnection> => connect({ servers: url })),
+              (nc): Effect.Effect<void, unknown> => ensureStreamAndConsumer(nc, stream, consumer, ['cqrs.events']),
+              (nc): Effect.Effect<void> => Effect.tryPromise((): Promise<void> => nc.drain()).pipe(Effect.ignoreLogged),
             )
           : Effect.void
 
@@ -51,7 +51,7 @@ export const MessageSourceLive: Effect.Effect<MessageSource, ConfigError.ConfigE
     return {
       backend,
       setup: Effect.void,
-      run: () => Effect.fail(UnsupportedBackendError(backend)),
+      run: (): Effect.Effect<void, Error, Scope.Scope> => Effect.fail(UnsupportedBackendError(backend)),
     } satisfies MessageSource
   },
 )

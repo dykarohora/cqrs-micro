@@ -16,8 +16,8 @@ export const reserveStockHandler = HttpApiBuilder.handler(
   CqrsApi,
   'inventoryCommands',
   'reserveStock',
-  ({ payload, headers }) =>
-    Effect.gen(function* () {
+  ({ payload, headers }: any) : any =>
+    Effect.gen(function* () : any {
       const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
       const streamId = forInventory(payload.warehouseId, payload.productId)
       const command = new InventoryCommands.Reserve({

@@ -16,15 +16,18 @@ export const releaseStockHandler = HttpApiBuilder.handler(
   CqrsApi,
   'inventoryCommands',
   'releaseStock',
-  ({ payload, headers }) =>
-    Effect.gen(function* () {
+  ({ payload, headers }: any) : any =>
+    Effect.gen(function* () : any {
       const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
+
       const streamId = forInventory(payload.warehouseId, payload.productId)
+
       const command = new InventoryCommands.Release({
         orderId: payload.orderId,
         quantity: payload.quantity,
         reason: payload.reason,
       })
+
       const result = yield* executeUpdate({
         streamId,
         ifMatchVersion,
@@ -33,6 +36,7 @@ export const releaseStockHandler = HttpApiBuilder.handler(
         evolve: Inventory.evolve,
         decide: inventoryDecide,
       })
+
       return commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),
 )

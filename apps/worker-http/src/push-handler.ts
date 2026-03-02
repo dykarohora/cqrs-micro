@@ -5,7 +5,7 @@ import type { ReceivedMessage } from '@cqrs-micro/messaging'
 export class InvalidPushEnvelopeError extends Data.TaggedError('InvalidPushEnvelopeError')<{
   readonly reason: string
 }> {
-  get message() {
+  get message(): string {
     return this.reason
   }
 }
@@ -82,8 +82,8 @@ export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessag
       occurredAt,
       attempts: parseAttempts(message),
       receivedAt: new Date(),
-      ack: () => Effect.void,
-      nack: () => Effect.fail(new RetryableNackError()),
+      ack: (): Effect.Effect<void> => Effect.void,
+      nack: (): Effect.Effect<never, RetryableNackError> => Effect.fail(new RetryableNackError()),
       ...(metadata ? { metadata } : {}),
     }
   })

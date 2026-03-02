@@ -50,7 +50,7 @@ export const decide = (
         return Effect.fail(new InvoiceAlreadyIssuedError({ invoiceId: state.id }))
       }
       const totalAmount = command.lines.reduce<number>(
-        (sum, line) => sum + line.quantity * line.unitPrice,
+        (sum, line: any) : any => sum + line.quantity * line.unitPrice,
         0,
       )
       return Effect.succeed([

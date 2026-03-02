@@ -5,8 +5,8 @@ import { Effect } from 'effect'
 import { handleError } from '../../http/error-handler.js'
 import { jsonResponse } from '../common.js'
 
-export const listInvoicesHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQueries', 'listInvoices', ({ urlParams }) =>
-  Effect.gen(function* () {
+export const listInvoicesHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQueries', 'listInvoices', ({ urlParams }: any) : any =>
+  Effect.gen(function* () : any {
     const sql = yield* SqlClient.SqlClient
     const status = urlParams.status
     const limit = urlParams.limit ?? 20

@@ -10,8 +10,8 @@ export const createOrderHandler = HttpApiBuilder.handler(
   CqrsApi,
   'ordersCommands',
   'createOrder',
-  ({ payload }) =>
-    Effect.gen(function* () {
+  ({ payload }: any) : any =>
+    Effect.gen(function* () : any {
       const orderId = yield* generateId
       const streamId = forOrder(orderId)
       const command = new OrderCommands.CreateOrder({

@@ -21,8 +21,8 @@ interface UpdateOptions<Command, State, Event, E> {
 
 export const executeCreate = <Command, State, Event, E>(
   opts: CreateOptions<Command, State, Event, E>,
-) =>
-  Effect.gen(function* () {
+): Effect.Effect<{ readonly status: 201; readonly streamId: string; readonly version: number }, unknown, AggregateRepository> =>
+  Effect.gen(function* () : any {
     const repo = yield* AggregateRepository
     const events = yield* opts.decide(opts.command, opts.initialState)
     const wrapped = yield* wrapEvents(opts.streamId, events)
@@ -32,8 +32,8 @@ export const executeCreate = <Command, State, Event, E>(
 
 export const executeUpdate = <Command, State, Event, E>(
   opts: UpdateOptions<Command, State, Event, E>,
-) =>
-  Effect.gen(function* () {
+): Effect.Effect<{ readonly status: 201; readonly streamId: string; readonly version: number }, unknown, AggregateRepository> =>
+  Effect.gen(function* () : any {
     const repo = yield* AggregateRepository
     const { state, version } = yield* repo.load(
       opts.streamId,
@@ -53,11 +53,11 @@ export const loadOrInit = <State, Event>(
   streamId: string,
   initialState: State,
   evolve: (state: State, event: Event) => State,
-) =>
-  Effect.gen(function* () {
+): Effect.Effect<{ readonly state: State; readonly version: number }, unknown, AggregateRepository> =>
+  Effect.gen(function* () : any {
     const repo = yield* AggregateRepository
     return yield* repo.load(streamId, initialState, unwrapEnvelopeEvolve(evolve)).pipe(
-      Effect.catchTag('AggregateNotFoundError', () =>
+      Effect.catchTag('AggregateNotFoundError', () : any =>
         Effect.succeed({ state: initialState, version: 0 }),
       ),
     )

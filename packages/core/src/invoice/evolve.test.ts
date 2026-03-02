@@ -5,12 +5,12 @@ import { evolve, initialState } from './invoice.js'
 
 const sampleLines = [{ description: 'Widget x2', quantity: 2, unitPrice: 1000 }]
 
-describe('Invoice evolve', () => {
-  it('initialState は Initial ステータス', () => {
+describe('Invoice evolve', () : any => {
+  it('initialState は Initial ステータス', () : any => {
     expect(initialState.status).toBe('Initial')
   })
 
-  it('InvoiceIssued で Issued になる', () => {
+  it('InvoiceIssued で Issued になる', () : any => {
     const state = evolve(
       initialState,
       new InvoiceIssued({
@@ -33,7 +33,7 @@ describe('Invoice evolve', () => {
     expect(state.lines).toHaveLength(1)
   })
 
-  it('InvoicePaid で Paid になる', () => {
+  it('InvoicePaid で Paid になる', () : any => {
     const state = fold(initialState, evolve, [
       new InvoiceIssued({
         invoiceId: 'inv-1',
@@ -50,7 +50,7 @@ describe('Invoice evolve', () => {
     expect(state.paidAt).toBe('2026-02-15T00:00:00.000Z')
   })
 
-  it('InvoiceVoided で Voided になる', () => {
+  it('InvoiceVoided で Voided になる', () : any => {
     const state = fold(initialState, evolve, [
       new InvoiceIssued({
         invoiceId: 'inv-1',

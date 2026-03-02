@@ -7,8 +7,8 @@ import { parseOrderId } from './stream-id.js'
 export const orderProjector: Projector = {
   eventTypes: ['OrderCreated', 'OrderLineAdded', 'OrderConfirmed', 'OrderShipped', 'OrderCancelled'],
 
-  apply: (event: DomainEvent) =>
-    Effect.gen(function* () {
+  apply: (event: DomainEvent): any =>
+    Effect.gen(function* () : any {
       const sql = yield* SqlClient.SqlClient
       const p = event.payload as Record<string, unknown>
 

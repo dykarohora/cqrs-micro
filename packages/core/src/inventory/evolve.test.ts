@@ -3,14 +3,14 @@ import { fold } from '../shared/decider.js'
 import { StockReceived, StockReleased, StockReserved, StockShipped } from './events.js'
 import { available, evolve, initialState } from './inventory.js'
 
-describe('Inventory evolve', () => {
-  it('initialState はゼロ在庫', () => {
+describe('Inventory evolve', () : any => {
+  it('initialState はゼロ在庫', () : any => {
     expect(initialState.quantityOnHand).toBe(0)
     expect(initialState.quantityReserved).toBe(0)
     expect(available(initialState)).toBe(0)
   })
 
-  it('StockReceived で在庫が増える', () => {
+  it('StockReceived で在庫が増える', () : any => {
     const state = evolve(
       initialState,
       new StockReceived({ warehouseId: 'wh-01', productId: 'prod-01', quantity: 100, reference: 'PO-001' }),
@@ -21,7 +21,7 @@ describe('Inventory evolve', () => {
     expect(available(state)).toBe(100)
   })
 
-  it('StockReceived を複数回適用すると在庫が加算される', () => {
+  it('StockReceived を複数回適用すると在庫が加算される', () : any => {
     const state = fold(initialState, evolve, [
       new StockReceived({ warehouseId: 'wh-01', productId: 'prod-01', quantity: 100, reference: 'PO-001' }),
       new StockReceived({ warehouseId: 'wh-01', productId: 'prod-01', quantity: 50, reference: 'PO-002' }),
@@ -29,7 +29,7 @@ describe('Inventory evolve', () => {
     expect(state.quantityOnHand).toBe(150)
   })
 
-  it('StockReserved で予約数が増える', () => {
+  it('StockReserved で予約数が増える', () : any => {
     const state = fold(initialState, evolve, [
       new StockReceived({ warehouseId: 'wh-01', productId: 'prod-01', quantity: 100, reference: 'PO-001' }),
       new StockReserved({ orderId: 'order-01', quantity: 30 }),
@@ -39,7 +39,7 @@ describe('Inventory evolve', () => {
     expect(available(state)).toBe(70)
   })
 
-  it('StockReleased で予約数が減る', () => {
+  it('StockReleased で予約数が減る', () : any => {
     const state = fold(initialState, evolve, [
       new StockReceived({ warehouseId: 'wh-01', productId: 'prod-01', quantity: 100, reference: 'PO-001' }),
       new StockReserved({ orderId: 'order-01', quantity: 30 }),
@@ -49,7 +49,7 @@ describe('Inventory evolve', () => {
     expect(available(state)).toBe(100)
   })
 
-  it('StockShipped で在庫と予約数の両方が減る', () => {
+  it('StockShipped で在庫と予約数の両方が減る', () : any => {
     const state = fold(initialState, evolve, [
       new StockReceived({ warehouseId: 'wh-01', productId: 'prod-01', quantity: 100, reference: 'PO-001' }),
       new StockReserved({ orderId: 'order-01', quantity: 30 }),

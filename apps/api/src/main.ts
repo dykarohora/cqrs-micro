@@ -8,7 +8,7 @@ import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
 import { Config, Layer } from 'effect'
 import { CqrsApiLive } from './http-api.js'
 
-const ServerLive = NodeHttpServer.layerConfig(() => createServer(), {
+const ServerLive = NodeHttpServer.layerConfig(() : any => createServer(), {
   port: Config.number('PORT').pipe(Config.withDefault(3000)),
 })
 

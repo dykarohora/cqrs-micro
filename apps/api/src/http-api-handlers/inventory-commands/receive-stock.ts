@@ -17,18 +17,13 @@ export const receiveStockHandler = HttpApiBuilder.handler(
   CqrsApi,
   'inventoryCommands',
   'receiveStock',
-  ({ payload, headers }) =>
-    Effect.gen(function* () {
+  ({ payload, headers }: any) : any =>
+    Effect.gen(function* () : any {
+      // イベントの履歴をつかって、集約インスタンスの現在の状態を再現する
       const streamId = forInventory(payload.warehouseId, payload.productId)
-      const command = new InventoryCommands.ReceiveStock({
-        warehouseId: payload.warehouseId,
-        productId: payload.productId,
-        quantity: payload.quantity,
-        reference: payload.reference,
-      })
-
       const { state, version: currentVersion } = yield* loadOrInit(streamId, Inventory.initialState, Inventory.evolve)
 
+      // クライアントが意図した通りのバージョニングかを確認する（アプリケーションでの楽観的ロック）
       const ifMatchHeader = headers['if-match']
       const ifMatchVersion = parseIfMatch(ifMatchHeader)
       if (ifMatchHeader !== undefined && ifMatchVersion === undefined) {
@@ -39,11 +34,22 @@ export const receiveStockHandler = HttpApiBuilder.handler(
         return yield* Effect.fail(new PreconditionFailedError({ expected: ifMatchVersion, actual: currentVersion }))
       }
 
+      // コマンドの実行
+      const command = new InventoryCommands.ReceiveStock({
+        warehouseId: payload.warehouseId,
+        productId: payload.productId,
+        quantity: payload.quantity,
+        reference: payload.reference,
+      })
+
       const events = yield* inventoryDecide(command, state)
+
+      // イベントの記録
       const wrapped = yield* wrapEvents(streamId, events)
       const store = yield* EventStore
       const { newVersion } = yield* store.appendToStream(streamId, wrapped, currentVersion)
 
+      // レスポンスの生成
       return commandResultResponse({ streamId, version: newVersion })
     }).pipe(Effect.catchAll(handleError)),
 )

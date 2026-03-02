@@ -12,10 +12,10 @@ const describeDb = runDbTests ? describe : describe.skip
 const EventStoreLayer = Layer.provide(PgEventStoreLive, PgClientLive)
 const DbLayer = Layer.mergeAll(PgClientLive, EventStoreLayer)
 
-const runWithDb = <A, E>(effect: Effect.Effect<A, E, EventStore | SqlClient.SqlClient>) =>
+const runWithDb = <A, E>(effect: Effect.Effect<A, E, EventStore | SqlClient.SqlClient>): Promise<A> =>
   Effect.runPromise(Effect.provide(effect, DbLayer))
 
-const runWithClient = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+const runWithClient = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>): Promise<A> =>
   Effect.runPromise(Effect.provide(effect, PgClientLive))
 
 const makeEvent = (
@@ -32,8 +32,8 @@ const makeEvent = (
   occurredAt: new Date('2026-02-14T00:00:00.000Z'),
 })
 
-describeDb('PgEventStore integration', () => {
-  beforeAll(async () => {
+describeDb('PgEventStore integration', () : any => {
+  beforeAll(async (): Promise<any> => {
     await runWithClient(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
@@ -70,7 +70,7 @@ describeDb('PgEventStore integration', () => {
     )
   })
 
-  beforeEach(async () => {
+  beforeEach(async (): Promise<any> => {
     await runWithClient(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
@@ -79,7 +79,7 @@ describeDb('PgEventStore integration', () => {
     )
   })
 
-  it('appendToStream は events/outbox を同一TXで書き込む', async () => {
+  it('appendToStream は events/outbox を同一TXで書き込む', async (): Promise<any> => {
     const streamId = 'Order-o-1'
     const events: readonly DomainEvent[] = [
       makeEvent('evt-1', streamId, 'OrderCreated', {
@@ -114,7 +114,7 @@ describeDb('PgEventStore integration', () => {
     expect(rows.outbox).toBe(2)
   })
 
-  it('appendToStream で途中失敗した場合にロールバックされる', async () => {
+  it('appendToStream で途中失敗した場合にロールバックされる', async (): Promise<any> => {
     const streamId = 'Order-o-rollback'
     const duplicateId = 'evt-dup'
     const events: readonly DomainEvent[] = [
@@ -151,7 +151,7 @@ describeDb('PgEventStore integration', () => {
     expect(rows.outbox).toBe(0)
   })
 
-  it('expectedVersion 不一致時に ConcurrencyError を返す', async () => {
+  it('expectedVersion 不一致時に ConcurrencyError を返す', async (): Promise<any> => {
     const streamId = 'Order-o-concurrency'
     const first = makeEvent('evt-first', streamId, 'OrderCreated', {
       orderId: 'o-concurrency',

@@ -9,8 +9,8 @@ export const listInventoryLedgerHandler = HttpApiBuilder.handler(
   CqrsApi,
   'inventoryQueries',
   'listInventoryLedger',
-  ({ urlParams }) =>
-    Effect.gen(function* () {
+  ({ urlParams }: any) : any =>
+    Effect.gen(function* () : any {
       const sql = yield* SqlClient.SqlClient
       const warehouseId = urlParams.warehouseId
       const productId = urlParams.productId

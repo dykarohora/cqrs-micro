@@ -29,7 +29,7 @@ export interface HandleMessageOptions<R = never> {
 export class UnknownProjectorError extends Data.TaggedError('UnknownProjectorError')<{
   readonly eventType: string
 }> {
-  get message() {
+  get message() : any {
     return `No projector found for eventType=${this.eventType}`
   }
 }
@@ -39,7 +39,7 @@ export class ProjectionOrderError extends Data.TaggedError('ProjectionOrderError
   readonly expectedVersion: number
   readonly actualVersion: number
 }> {
-  get message() {
+  get message() : any {
     return `Out-of-order event for ${this.streamId}: expected=${this.expectedVersion}, actual=${this.actualVersion}`
   }
 }
@@ -47,19 +47,23 @@ export class ProjectionOrderError extends Data.TaggedError('ProjectionOrderError
 export const selectProjector = (
   projectors: readonly Projector[],
   eventType: string,
-): Projector | undefined => projectors.find((projector) => projector.eventTypes.includes(eventType))
+): Projector | undefined => projectors.find((projector: any) : any => projector.eventTypes.includes(eventType))
 
 export const createSqlProjectionApplier =
-  (projectors: readonly Projector[]) =>
+  (
+    projectors: readonly Projector[],
+  ): ((
+    message: ReceivedMessage,
+  ) => Effect.Effect<void, UnknownProjectorError | ProjectionOrderError | SqlError, SqlClient.SqlClient>) =>
   (
     message: ReceivedMessage,
   ): Effect.Effect<void, UnknownProjectorError | ProjectionOrderError | SqlError, SqlClient.SqlClient> =>
-    Effect.gen(function* () {
+    Effect.gen(function* () : any {
       const sql = yield* SqlClient.SqlClient
       const event = toDomainEvent(message)
 
       yield* sql.withTransaction(
-        Effect.gen(function* () {
+        Effect.gen(function* () : any {
           const inserted = yield* sql<{ readonly event_id: string }>`
             INSERT INTO processed_events (event_id, processed_at)
             VALUES (${message.eventId}, NOW())
@@ -112,8 +116,8 @@ export const handleMessage = <R>(
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
 
   return options.applier(message).pipe(
-    Effect.flatMap(() => message.ack()),
-    Effect.catchAll((error) => {
+    Effect.flatMap((): Effect.Effect<void, unknown> => message.ack()),
+    Effect.catchAll((error: any): Effect.Effect<void, unknown> => {
       if (message.attempts >= maxAttempts) {
         const event = toDomainEvent(message)
         return options.dlq
@@ -123,7 +127,7 @@ export const handleMessage = <R>(
             attempts: message.attempts,
             receivedAt: message.receivedAt.toISOString(),
           })
-          .pipe(Effect.flatMap(() => message.ack()))
+          .pipe(Effect.flatMap((): Effect.Effect<void, unknown> => message.ack()))
       }
       return message.nack()
     }),

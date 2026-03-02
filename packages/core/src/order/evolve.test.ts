@@ -3,13 +3,13 @@ import { fold } from '../shared/decider.js'
 import { OrderCreated, OrderLineAdded, OrderConfirmed, OrderShipped, OrderCancelled } from './events.js'
 import { evolve, initialState } from './order.js'
 
-describe('Order evolve', () => {
-  it('initialState は Initial ステータス', () => {
+describe('Order evolve', () : any => {
+  it('initialState は Initial ステータス', () : any => {
     expect(initialState.status).toBe('Initial')
     expect(initialState.lines).toEqual([])
   })
 
-  it('OrderCreated で Draft になる', () => {
+  it('OrderCreated で Draft になる', () : any => {
     const state = evolve(
       initialState,
       new OrderCreated({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }),
@@ -20,7 +20,7 @@ describe('Order evolve', () => {
     expect(state.status).toBe('Draft')
   })
 
-  it('OrderLineAdded で明細が追加される', () => {
+  it('OrderLineAdded で明細が追加される', () : any => {
     const state = fold(initialState, evolve, [
       new OrderCreated({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }),
       new OrderLineAdded({ lineId: 'l-1', productId: 'p-1', productName: 'Widget', quantity: 2, unitPrice: 1000 }),
@@ -31,7 +31,7 @@ describe('Order evolve', () => {
     expect(state.lines[0].unitPrice).toBe(1000)
   })
 
-  it('OrderConfirmed で Confirmed になる', () => {
+  it('OrderConfirmed で Confirmed になる', () : any => {
     const state = fold(initialState, evolve, [
       new OrderCreated({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }),
       new OrderLineAdded({ lineId: 'l-1', productId: 'p-1', productName: 'Widget', quantity: 2, unitPrice: 1000 }),
@@ -41,7 +41,7 @@ describe('Order evolve', () => {
     expect(state.confirmedAt).toBe('2026-01-01T00:00:00.000Z')
   })
 
-  it('OrderShipped で Shipped になる', () => {
+  it('OrderShipped で Shipped になる', () : any => {
     const state = fold(initialState, evolve, [
       new OrderCreated({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }),
       new OrderLineAdded({ lineId: 'l-1', productId: 'p-1', productName: 'Widget', quantity: 2, unitPrice: 1000 }),
@@ -53,7 +53,7 @@ describe('Order evolve', () => {
     expect(state.trackingNumber).toBe('TRACK-001')
   })
 
-  it('OrderCancelled で Cancelled になる', () => {
+  it('OrderCancelled で Cancelled になる', () : any => {
     const state = fold(initialState, evolve, [
       new OrderCreated({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }),
       new OrderCancelled({ cancelledAt: '2026-01-01T00:00:00.000Z', reason: '気が変わった' }),

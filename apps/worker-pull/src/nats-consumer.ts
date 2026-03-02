@@ -111,8 +111,8 @@ export const toReceivedMessage = (msg: JsMsg): ReceivedMessage => {
     occurredAt: envelope.occurredAt ? new Date(envelope.occurredAt) : new Date(),
     attempts: msg.info.deliveryCount,
     receivedAt: new Date(),
-    ack: () => Effect.sync(() => { msg.ack() }),
-    nack: () => Effect.sync(() => { msg.nak() }),
+    ack: (): Effect.Effect<void> => Effect.sync((): void => { msg.ack() }),
+    nack: (): Effect.Effect<void> => Effect.sync((): void => { msg.nak() }),
     ...(metadata ? { metadata } : {}),
   }
 }
@@ -131,18 +131,18 @@ export const runConsumer = (
     const stream = yield* NatsConfig.stream
     const durable = yield* NatsConfig.consumer
 
-    const nc: NatsConnection = yield* Effect.tryPromise(() => connect({ servers: url }))
+    const nc: NatsConnection = yield* Effect.tryPromise((): Promise<NatsConnection> => connect({ servers: url }))
 
-    yield* Effect.addFinalizer(() =>
-      Effect.tryPromise(() => nc.drain()).pipe(Effect.ignoreLogged),
+    yield* Effect.addFinalizer((): Effect.Effect<void> =>
+      Effect.tryPromise((): Promise<void> => nc.drain()).pipe(Effect.ignoreLogged),
     )
 
     const js = nc.jetstream()
-    const consumer = yield* Effect.tryPromise(() => js.consumers.get(stream, durable))
-    const messages = yield* Effect.tryPromise(() => consumer.consume())
+    const consumer = yield* Effect.tryPromise((): Promise<any> => js.consumers.get(stream, durable))
+    const messages = yield* Effect.tryPromise((): Promise<any> => consumer.consume())
 
-    yield* Effect.tryPromise(() =>
-      (async () => {
+    yield* Effect.tryPromise((): Promise<void> =>
+      (async (): Promise<any> => {
         for await (const msg of messages) {
           try {
             const receivedMessage = toReceivedMessage(msg)
@@ -165,11 +165,11 @@ export const ensureStreamAndConsumer = (
   subjects: readonly string[],
 ): Effect.Effect<void, UnknownException> =>
   Effect.gen(function* () {
-    const jsm = yield* Effect.tryPromise(() => nc.jetstreamManager())
-    yield* Effect.tryPromise(() =>
+    const jsm = yield* Effect.tryPromise((): Promise<any> => nc.jetstreamManager())
+    yield* Effect.tryPromise((): Promise<any> =>
       jsm.streams.add({ name: streamName, subjects: [...subjects] }),
     ).pipe(Effect.ignoreLogged)
-    yield* Effect.tryPromise(() =>
+    yield* Effect.tryPromise((): Promise<any> =>
       jsm.consumers.add(streamName, {
         durable_name: consumerName,
         ack_policy: AckPolicy.Explicit,
