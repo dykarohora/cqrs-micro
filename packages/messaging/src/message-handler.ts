@@ -6,7 +6,7 @@ import { Data, Effect } from 'effect'
 import type { DlqPublisher } from './dlq.js'
 import type { ReceivedMessage } from './received-message.js'
 
-const toDomainEvent = (message: ReceivedMessage): DomainEvent => ({
+const toDomainEvent = (message: ReceivedMessage): DomainEvent<unknown> => ({
   eventId: message.eventId,
   eventType: message.eventType,
   streamId: message.streamId,

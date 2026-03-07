@@ -23,7 +23,7 @@ const makeEvent = (
   streamId: string,
   eventType: string,
   payload: Record<string, unknown>,
-): DomainEvent => ({
+): DomainEvent<unknown> => ({
   eventId,
   eventType,
   streamId,
@@ -81,7 +81,7 @@ describeDb('PgEventStore integration', () => {
 
   it('appendToStream は events/outbox を同一TXで書き込む', async (): Promise<void> => {
     const streamId = 'Order-o-1'
-    const events: readonly DomainEvent[] = [
+    const events: readonly DomainEvent<unknown>[] = [
       makeEvent('evt-1', streamId, 'OrderCreated', {
         orderId: 'o-1',
         customerId: 'c-1',
@@ -117,7 +117,7 @@ describeDb('PgEventStore integration', () => {
   it('appendToStream で途中失敗した場合にロールバックされる', async (): Promise<void> => {
     const streamId = 'Order-o-rollback'
     const duplicateId = 'evt-dup'
-    const events: readonly DomainEvent[] = [
+    const events: readonly DomainEvent<unknown>[] = [
       makeEvent(duplicateId, streamId, 'OrderCreated', {
         orderId: 'o-rollback',
         customerId: 'c-1',

@@ -1,19 +1,15 @@
-import { Context, type Effect } from 'effect'
+import type { ConcurrencyError, DomainEvent } from '@cqrs-micro/core'
 import type { SqlError } from '@effect/sql/SqlError'
-import type { DomainEvent } from '@cqrs-micro/core'
-import type { ConcurrencyError } from '@cqrs-micro/core'
+import { Context, type Effect } from 'effect'
 
 export interface EventStoreService {
-  readonly appendToStream: (
+  readonly appendToStream: <E>(
     streamId: string,
-    events: readonly DomainEvent[],
+    events: readonly DomainEvent<E>[],
     expectedVersion: number,
   ) => Effect.Effect<{ readonly newVersion: number }, ConcurrencyError | SqlError>
 
-  readonly readStream: (
-    streamId: string,
-    fromVersion?: number,
-  ) => Effect.Effect<readonly DomainEvent[], SqlError>
+  readonly readStream: <E>(streamId: string, fromVersion?: number) => Effect.Effect<readonly DomainEvent<E>[], SqlError>
 }
 
 export class EventStore extends Context.Tag('EventStore')<EventStore, EventStoreService>() {}

@@ -21,4 +21,4 @@ export const DomainEvent = Schema.Struct({
 })
 
 /** ストアに保存される汎用ドメインイベント型。 */
-export type DomainEvent = typeof DomainEvent.Type
+export type DomainEvent<Event> = typeof DomainEvent.Type & { readonly payload: Event }

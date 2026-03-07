@@ -5,5 +5,5 @@ import type { DomainEvent } from '@cqrs-micro/core'
 
 export interface Projector {
   readonly eventTypes: readonly string[]
-  readonly apply: (event: DomainEvent) => Effect.Effect<void, SqlError, SqlClient.SqlClient>
+  readonly apply: (event: DomainEvent<unknown>) => Effect.Effect<void, SqlError, SqlClient.SqlClient>
 }

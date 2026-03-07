@@ -15,7 +15,7 @@ const runWithClient = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>): 
 
 const makeProjector = (): Projector => ({
   eventTypes: ['OrderCreated'],
-  apply: (event: DomainEvent) =>
+  apply: (event: DomainEvent<unknown>) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       yield* sql`

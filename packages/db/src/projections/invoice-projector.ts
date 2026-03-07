@@ -8,7 +8,7 @@ import { parseInvoiceId } from './stream-id.js'
 export const invoiceProjector: Projector = {
   eventTypes: ['InvoiceIssued', 'InvoicePaid', 'InvoiceVoided'],
 
-  apply: (event: DomainEvent) =>
+  apply: (event: DomainEvent<unknown>) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const p = event.payload as Record<string, unknown>

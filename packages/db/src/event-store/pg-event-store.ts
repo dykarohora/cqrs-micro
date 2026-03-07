@@ -1,9 +1,9 @@
-import { Effect, Layer, Option } from 'effect'
+import type { DomainEvent, EventMetadata } from '@cqrs-micro/core'
+import { ConcurrencyError } from '@cqrs-micro/core'
 import { SqlClient } from '@effect/sql'
 import type { SqlError } from '@effect/sql/SqlError'
 import * as PgClient from '@effect/sql-pg/PgClient'
-import { ConcurrencyError } from '@cqrs-micro/core'
-import type { DomainEvent } from '@cqrs-micro/core'
+import { Effect, Layer, Option } from 'effect'
 import { EventStore } from './event-store.js'
 
 export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClient | PgClient.PgClient> = Layer.effect(
@@ -22,48 +22,50 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
       })
 
     return {
-      appendToStream: (streamId: string, events: readonly DomainEvent[], expectedVersion: number) =>
-        sql.withTransaction(
-          Effect.gen(function* () {
-            const currentVersion = yield* getCurrentVersion(streamId)
-            if (currentVersion !== expectedVersion) {
-              return yield* Effect.fail(
-                new ConcurrencyError({
-                  streamId,
-                  expectedVersion,
-                  actualVersion: currentVersion,
-                }),
-              )
-            }
+      appendToStream: <E>(streamId: string, events: readonly DomainEvent<E>[], expectedVersion: number) =>
+        sql
+          .withTransaction(
+            Effect.gen(function* () {
+              const currentVersion = yield* getCurrentVersion(streamId)
+              if (currentVersion !== expectedVersion) {
+                return yield* Effect.fail(
+                  new ConcurrencyError({
+                    streamId,
+                    expectedVersion,
+                    actualVersion: currentVersion,
+                  }),
+                )
+              }
 
-            let version = expectedVersion
-            for (const event of events) {
-              version++
-              yield* sql`
+              let version = expectedVersion
+              for (const event of events) {
+                version++
+                yield* sql`
                 INSERT INTO events (event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at)
                 VALUES (${event.eventId}, ${streamId}, ${version}, ${event.eventType}, ${pg.json(event.payload)}, ${pg.json(event.metadata ?? {})}, ${event.occurredAt.toISOString()})
               `
-              yield* sql`
+                yield* sql`
                 INSERT INTO outbox (event_id, stream_id, stream_version, event_type, payload, occurred_at)
                 VALUES (${event.eventId}, ${streamId}, ${version}, ${event.eventType}, ${pg.json(event.payload)}, ${event.occurredAt.toISOString()})
               `
-            }
-            return { newVersion: version }
-          }),
-        ).pipe(
-          Effect.catchSome((e) => {
-            if (e instanceof Error && e.message.includes('uq_events_stream_version')) {
-              return Option.some(
-                Effect.flatMap(getCurrentVersion(streamId), (actualVersion: number) =>
-                  Effect.fail(new ConcurrencyError({ streamId, expectedVersion, actualVersion })),
-                ),
-              )
-            }
-            return Option.none()
-          }),
-        ),
+              }
+              return { newVersion: version }
+            }),
+          )
+          .pipe(
+            Effect.catchSome((e) => {
+              if (e instanceof Error && e.message.includes('uq_events_stream_version')) {
+                return Option.some(
+                  Effect.flatMap(getCurrentVersion(streamId), (actualVersion: number) =>
+                    Effect.fail(new ConcurrencyError({ streamId, expectedVersion, actualVersion })),
+                  ),
+                )
+              }
+              return Option.none()
+            }),
+          ),
 
-      readStream: (streamId: string, fromVersion = 0) =>
+      readStream: <E>(streamId: string, fromVersion = 0) =>
         Effect.gen(function* () {
           const rows = yield* sql`
             SELECT event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at
@@ -72,12 +74,12 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
             ORDER BY stream_version ASC
           `
           return rows.map(
-            (row): DomainEvent => ({
+            (row): DomainEvent<E> => ({
               eventId: row.event_id as string,
               eventType: row.event_type as string,
               streamId: row.stream_id as string,
-              payload: row.payload as unknown,
-              metadata: (row.metadata ?? {}) as DomainEvent['metadata'],
+              payload: row.payload as E,
+              metadata: (row.metadata ?? {}) as EventMetadata,
               occurredAt: new Date(row.occurred_at as string),
             }),
           )

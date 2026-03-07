@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { PgAggregateRepositoryLive, PgClientLive, PgEventStoreLive } from '@cqrs-micro/db'
+import { AggregateRepositoryLive, PgClientLive, PgEventStoreLive } from '@cqrs-micro/db'
 import { HttpApiBuilder, HttpApiSwagger } from '@effect/platform'
 import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
 import * as HttpServer from '@effect/platform/HttpServer'
@@ -12,7 +12,7 @@ const ServerLive = NodeHttpServer.layerConfig(() => createServer(), {
   port: Config.number('PORT').pipe(Config.withDefault(3000)),
 })
 
-const DbLive = PgAggregateRepositoryLive.pipe(Layer.provideMerge(PgEventStoreLive), Layer.provideMerge(PgClientLive))
+const DbLive = AggregateRepositoryLive.pipe(Layer.provideMerge(PgEventStoreLive), Layer.provideMerge(PgClientLive))
 
 const ServerLayer = HttpApiBuilder.serve(HttpMiddleware.logger).pipe(
   Layer.provide(HttpApiSwagger.layer({ path: '/docs' })),
