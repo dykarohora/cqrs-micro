@@ -6,15 +6,15 @@ import { generateId } from './id.js'
 export type StoredEvent<Event> = DomainEvent & { readonly payload: Event }
 
 /** typed domain event -> DomainEvent エンベロープにラップ */
-export const wrapEvents = (
+export const wrapEvents = <E extends { readonly _tag: string }>(
   streamId: string,
-  events: readonly { readonly _tag: string }[],
-): Effect.Effect<readonly DomainEvent[]> =>
+  events: readonly E[],
+): Effect.Effect<readonly StoredEvent<E>[]> =>
   Effect.all(
-    events.map((event: any): Effect.Effect<DomainEvent> =>
+    events.map((event): Effect.Effect<StoredEvent<E>> =>
       Effect.map(
         generateId,
-        (eventId): DomainEvent => ({
+        (eventId): StoredEvent<E> => ({
           eventId,
           eventType: event._tag,
           streamId,
@@ -29,5 +29,5 @@ export const wrapEvents = (
 /** DomainEvent.payload からドメインイベントを取り出して evolve に渡すアダプタ */
 export const unwrapEnvelopeEvolve =
   <State, Event>(evolve: (state: State, event: Event) => State): ((state: State, event: StoredEvent<Event>) => State) =>
-  (state, domainEvent: any): State =>
+  (state, domainEvent): State =>
     evolve(state, domainEvent.payload)
