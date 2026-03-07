@@ -20,8 +20,8 @@ const toErrorString = (error: unknown): string =>
 
 export const DEFAULT_MAX_ATTEMPTS = 10
 
-export interface HandleMessageOptions<R = never> {
-  readonly applier: (message: ReceivedMessage) => Effect.Effect<void, unknown, R>
+export interface HandleMessageOptions<R = never, E = never> {
+  readonly applier: (message: ReceivedMessage) => Effect.Effect<void, E, R>
   readonly dlq: DlqPublisher
   readonly maxAttempts?: number
 }
@@ -29,7 +29,7 @@ export interface HandleMessageOptions<R = never> {
 export class UnknownProjectorError extends Data.TaggedError('UnknownProjectorError')<{
   readonly eventType: string
 }> {
-  get message() : any {
+  get message(): string {
     return `No projector found for eventType=${this.eventType}`
   }
 }
@@ -39,7 +39,7 @@ export class ProjectionOrderError extends Data.TaggedError('ProjectionOrderError
   readonly expectedVersion: number
   readonly actualVersion: number
 }> {
-  get message() : any {
+  get message(): string {
     return `Out-of-order event for ${this.streamId}: expected=${this.expectedVersion}, actual=${this.actualVersion}`
   }
 }
@@ -47,7 +47,7 @@ export class ProjectionOrderError extends Data.TaggedError('ProjectionOrderError
 export const selectProjector = (
   projectors: readonly Projector[],
   eventType: string,
-): Projector | undefined => projectors.find((projector: any) : any => projector.eventTypes.includes(eventType))
+): Projector | undefined => projectors.find((projector: Projector) => projector.eventTypes.includes(eventType))
 
 export const createSqlProjectionApplier =
   (
@@ -58,12 +58,12 @@ export const createSqlProjectionApplier =
   (
     message: ReceivedMessage,
   ): Effect.Effect<void, UnknownProjectorError | ProjectionOrderError | SqlError, SqlClient.SqlClient> =>
-    Effect.gen(function* () : any {
+    Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const event = toDomainEvent(message)
 
       yield* sql.withTransaction(
-        Effect.gen(function* () : any {
+        Effect.gen(function* () {
           const inserted = yield* sql<{ readonly event_id: string }>`
             INSERT INTO processed_events (event_id, processed_at)
             VALUES (${message.eventId}, NOW())
@@ -109,15 +109,15 @@ export const createSqlProjectionApplier =
       )
     })
 
-export const handleMessage = <R>(
-  options: HandleMessageOptions<R>,
+export const handleMessage = <R, E>(
+  options: HandleMessageOptions<R, E>,
   message: ReceivedMessage,
-): Effect.Effect<void, unknown, R> => {
+): Effect.Effect<void, E | Error, R> => {
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
 
   return options.applier(message).pipe(
-    Effect.flatMap((): Effect.Effect<void, unknown> => message.ack()),
-    Effect.catchAll((error: any): Effect.Effect<void, unknown> => {
+    Effect.flatMap(() => message.ack()),
+    Effect.catchAll((error: E) => {
       if (message.attempts >= maxAttempts) {
         const event = toDomainEvent(message)
         return options.dlq
@@ -127,7 +127,7 @@ export const handleMessage = <R>(
             attempts: message.attempts,
             receivedAt: message.receivedAt.toISOString(),
           })
-          .pipe(Effect.flatMap((): Effect.Effect<void, unknown> => message.ack()))
+          .pipe(Effect.flatMap(() => message.ack()))
       }
       return message.nack()
     }),

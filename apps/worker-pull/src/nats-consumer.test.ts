@@ -34,8 +34,8 @@ const makeMockJsMsg = (envelope: object, overrides = {}): JsMsg =>
     ...overrides,
   }) as unknown as JsMsg
 
-describe('decodeJsMsg', () : any => {
-  it('JsMsg の data を JetStreamEnvelope にデコードできる', () : any => {
+describe('decodeJsMsg', () => {
+  it('JsMsg の data を JetStreamEnvelope にデコードできる', () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
@@ -47,16 +47,16 @@ describe('decodeJsMsg', () : any => {
     expect(decoded.payload).toEqual({ orderId: 'o-1' })
   })
 
-  it('不正な JSON はエラーをスローする', () : any => {
+  it('不正な JSON はエラーをスローする', () => {
     const msg = {
       data: new TextEncoder().encode('not-json'),
       info: { deliveryCount: 1 },
     } as unknown as JsMsg
 
-    expect(() : any => decodeJsMsg(msg)).toThrow()
+    expect(() => decodeJsMsg(msg)).toThrow()
   })
 
-  it('Debezium の schema/payload 形式をデコードできる', () : any => {
+  it('Debezium の schema/payload 形式をデコードできる', () => {
     const debeziumMsg = {
       schema: { type: 'struct' },
       payload: {
@@ -82,8 +82,8 @@ describe('decodeJsMsg', () : any => {
   })
 })
 
-describe('toReceivedMessage', () : any => {
-  it('正常な JsMsg を ReceivedMessage に変換できる', () : any => {
+describe('toReceivedMessage', () => {
+  it('正常な JsMsg を ReceivedMessage に変換できる', () => {
     const envelope = makeEnvelope({ occurredAt: '2026-02-15T00:00:00.000Z' })
     const msg = makeMockJsMsg(envelope)
 
@@ -96,7 +96,7 @@ describe('toReceivedMessage', () : any => {
     expect(received.occurredAt).toEqual(new Date('2026-02-15T00:00:00.000Z'))
   })
 
-  it('deliveryCount が attempts にマッピングされる', () : any => {
+  it('deliveryCount が attempts にマッピングされる', () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope, {
       info: { deliveryCount: 5, streamSequence: 1, deliverySequence: 1 },
@@ -106,7 +106,7 @@ describe('toReceivedMessage', () : any => {
     expect(received.attempts).toBe(5)
   })
 
-  it('metadata ありの場合は ReceivedMessage に含まれる', () : any => {
+  it('metadata ありの場合は ReceivedMessage に含まれる', () => {
     const envelope = makeEnvelope({
       metadata: { correlationId: 'corr-1', causationId: 'cause-1' },
     })
@@ -116,7 +116,7 @@ describe('toReceivedMessage', () : any => {
     expect(received.metadata).toEqual({ correlationId: 'corr-1', causationId: 'cause-1' })
   })
 
-  it('metadata なしの場合は ReceivedMessage に含まれない', () : any => {
+  it('metadata なしの場合は ReceivedMessage に含まれない', () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
@@ -124,7 +124,7 @@ describe('toReceivedMessage', () : any => {
     expect(received.metadata).toBeUndefined()
   })
 
-  it('occurredAt 未指定時は現在時刻にフォールバックする', () : any => {
+  it('occurredAt 未指定時は現在時刻にフォールバックする', () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
@@ -136,7 +136,7 @@ describe('toReceivedMessage', () : any => {
     expect(received.occurredAt.getTime()).toBeLessThanOrEqual(after.getTime())
   })
 
-  it('ack() は msg.ack() を呼び出す', () : any => {
+  it('ack() は msg.ack() を呼び出す', () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
@@ -145,7 +145,7 @@ describe('toReceivedMessage', () : any => {
     expect(msg.ack).toHaveBeenCalledOnce()
   })
 
-  it('nack() は msg.nak() を呼び出す', () : any => {
+  it('nack() は msg.nak() を呼び出す', () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
@@ -154,7 +154,7 @@ describe('toReceivedMessage', () : any => {
     expect(msg.nak).toHaveBeenCalledOnce()
   })
 
-  it('receivedAt は現在時刻が設定される', () : any => {
+  it('receivedAt は現在時刻が設定される', () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 

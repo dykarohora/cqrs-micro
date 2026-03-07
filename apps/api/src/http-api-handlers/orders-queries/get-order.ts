@@ -7,8 +7,8 @@ import { handleError } from '../../http/error-handler.js'
 import { etagHeader } from '../../http/version.js'
 import { jsonResponse } from '../common.js'
 
-export const getOrderHandler = HttpApiBuilder.handler(CqrsApi, 'ordersQueries', 'getOrder', ({ path }: any) : any =>
-  Effect.gen(function* () : any {
+export const getOrderHandler = HttpApiBuilder.handler(CqrsApi, 'ordersQueries', 'getOrder', ({ path }) =>
+  Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     const orders = yield* sql`SELECT * FROM orders WHERE id = ${path.id}`
     if (orders.length === 0) {

@@ -11,5 +11,5 @@ export default defineConfig({
   splitting: false,
   dts: false,
   noExternal: [/.*/],
-  outExtension: () : any => ({ js: '.js' }),
+  outExtension: () => ({ js: '.js' }),
 })

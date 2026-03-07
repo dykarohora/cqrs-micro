@@ -3,6 +3,7 @@ import type { Projector } from '@cqrs-micro/db'
 import { PgClientLive } from '@cqrs-micro/db'
 import { Effect, Layer } from 'effect'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { DomainEvent } from '@cqrs-micro/core'
 import { createSqlProjectionApplier, handleMessage } from './message-handler.js'
 import type { ReceivedMessage } from './received-message.js'
 
@@ -14,8 +15,8 @@ const runWithClient = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>): 
 
 const makeProjector = (): Projector => ({
   eventTypes: ['OrderCreated'],
-  apply: (event: any) : any =>
-    Effect.gen(function* () : any {
+  apply: (event: DomainEvent) =>
+    Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       yield* sql`
         INSERT INTO projection_results (event_id, stream_id, stream_version)
@@ -33,15 +34,15 @@ const makeMessage = (overrides?: Partial<ReceivedMessage>): ReceivedMessage => (
   occurredAt: new Date('2026-02-14T00:00:00.000Z'),
   attempts: 1,
   receivedAt: new Date('2026-02-14T00:00:01.000Z'),
-  ack: () : any => Effect.void,
-  nack: () : any => Effect.void,
+  ack: () => Effect.void,
+  nack: () => Effect.void,
   ...overrides,
 })
 
-describeDb('message-handler integration', () : any => {
-  beforeAll(async (): Promise<any> => {
+describeDb('message-handler integration', () => {
+  beforeAll(async (): Promise<void> => {
     await runWithClient(
-      Effect.gen(function* () : any {
+      Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         yield* sql`DROP TABLE IF EXISTS projection_results`
         yield* sql`DROP TABLE IF EXISTS projection_state`
@@ -70,31 +71,31 @@ describeDb('message-handler integration', () : any => {
     )
   })
 
-  beforeEach(async (): Promise<any> => {
+  beforeEach(async (): Promise<void> => {
     await runWithClient(
-      Effect.gen(function* () : any {
+      Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         yield* sql`TRUNCATE TABLE projection_results, projection_state, processed_events`
       }),
     )
   })
 
-  it('同一イベントの重複配信を冪等に処理する', async (): Promise<any> => {
+  it('同一イベントの重複配信を冪等に処理する', async (): Promise<void> => {
     let acked = 0
     let nacked = 0
     let dlqCount = 0
     const applier = createSqlProjectionApplier([makeProjector()])
 
     const message = makeMessage({
-      ack: () : any => Effect.sync(() : any => void (acked += 1)),
-      nack: () : any => Effect.sync(() : any => void (nacked += 1)),
+      ack: () => Effect.sync(() => void (acked += 1)),
+      nack: () => Effect.sync(() => void (nacked += 1)),
     })
 
     await runWithClient(
       handleMessage(
         {
           applier,
-          dlq: { publish: () : any => Effect.sync(() : any => void (dlqCount += 1)) },
+          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
         },
         message,
       ),
@@ -103,14 +104,14 @@ describeDb('message-handler integration', () : any => {
       handleMessage(
         {
           applier,
-          dlq: { publish: () : any => Effect.sync(() : any => void (dlqCount += 1)) },
+          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
         },
         message,
       ),
     )
 
     const count = await runWithClient(
-      Effect.gen(function* () : any {
+      Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const rows = yield* sql<{ readonly count: string }>`
           SELECT COUNT(*)::text AS count FROM projection_results
@@ -125,7 +126,7 @@ describeDb('message-handler integration', () : any => {
     expect(dlqCount).toBe(0)
   })
 
-  it('順序不整合は nacked され、閾値超過でDLQに送る', async (): Promise<any> => {
+  it('順序不整合は nacked され、閾値超過でDLQに送る', async (): Promise<void> => {
     let acked = 0
     let nacked = 0
     let dlqCount = 0
@@ -135,15 +136,15 @@ describeDb('message-handler integration', () : any => {
       eventId: 'evt-2',
       streamVersion: 2,
       attempts: 1,
-      ack: () : any => Effect.sync(() : any => void (acked += 1)),
-      nack: () : any => Effect.sync(() : any => void (nacked += 1)),
+      ack: () => Effect.sync(() => void (acked += 1)),
+      nack: () => Effect.sync(() => void (nacked += 1)),
     })
 
     await runWithClient(
       handleMessage(
         {
           applier,
-          dlq: { publish: () : any => Effect.sync(() : any => void (dlqCount += 1)) },
+          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
           maxAttempts: 10,
         },
         outOfOrder,
@@ -158,15 +159,15 @@ describeDb('message-handler integration', () : any => {
       eventId: 'evt-3',
       streamVersion: 2,
       attempts: 10,
-      ack: () : any => Effect.sync(() : any => void (acked += 1)),
-      nack: () : any => Effect.sync(() : any => void (nacked += 1)),
+      ack: () => Effect.sync(() => void (acked += 1)),
+      nack: () => Effect.sync(() => void (nacked += 1)),
     })
 
     await runWithClient(
       handleMessage(
         {
           applier,
-          dlq: { publish: () : any => Effect.sync(() : any => void (dlqCount += 1)) },
+          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
           maxAttempts: 10,
         },
         finalAttempt,

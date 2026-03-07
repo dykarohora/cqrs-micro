@@ -11,8 +11,8 @@ export const shipOrderHandler = HttpApiBuilder.handler(
   CqrsApi,
   'ordersCommands',
   'shipOrder',
-  ({ payload, path, headers }: any) : any =>
-    Effect.gen(function* () : any {
+  ({ payload, path, headers }) =>
+    Effect.gen(function* () {
       const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
       const streamId = forOrder(path.id)
       const command = new OrderCommands.Ship({ trackingNumber: payload.trackingNumber })

@@ -11,8 +11,8 @@ export const cancelOrderHandler = HttpApiBuilder.handler(
   CqrsApi,
   'ordersCommands',
   'cancelOrder',
-  ({ payload, path, headers }: any) : any =>
-    Effect.gen(function* () : any {
+  ({ payload, path, headers }) =>
+    Effect.gen(function* () {
       const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
       const streamId = forOrder(path.id)
       const command = new OrderCommands.Cancel({ reason: payload.reason })

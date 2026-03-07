@@ -56,7 +56,7 @@ const isOutboxRecord = (value: unknown): value is OutboxRecord =>
 const isDebeziumEnvelope = (value: unknown): value is DebeziumEnvelope =>
   isObject(value) && 'payload' in value
 
-const parseJsonIfString = (value: unknown): unknown => {
+const parseJsonIfString = (value: unknown) => {
   if (typeof value !== 'string') {
     return value
   }
@@ -138,11 +138,11 @@ export const runConsumer = (
     )
 
     const js = nc.jetstream()
-    const consumer = yield* Effect.tryPromise((): Promise<any> => js.consumers.get(stream, durable))
-    const messages = yield* Effect.tryPromise((): Promise<any> => consumer.consume())
+    const consumer = yield* Effect.tryPromise(() => js.consumers.get(stream, durable))
+    const messages = yield* Effect.tryPromise(() => consumer.consume())
 
-    yield* Effect.tryPromise((): Promise<void> =>
-      (async (): Promise<any> => {
+    yield* Effect.tryPromise(() =>
+      (async () => {
         for await (const msg of messages) {
           try {
             const receivedMessage = toReceivedMessage(msg)
@@ -165,11 +165,11 @@ export const ensureStreamAndConsumer = (
   subjects: readonly string[],
 ): Effect.Effect<void, UnknownException> =>
   Effect.gen(function* () {
-    const jsm = yield* Effect.tryPromise((): Promise<any> => nc.jetstreamManager())
-    yield* Effect.tryPromise((): Promise<any> =>
+    const jsm = yield* Effect.tryPromise(() => nc.jetstreamManager())
+    yield* Effect.tryPromise(() =>
       jsm.streams.add({ name: streamName, subjects: [...subjects] }),
     ).pipe(Effect.ignoreLogged)
-    yield* Effect.tryPromise((): Promise<any> =>
+    yield* Effect.tryPromise(() =>
       jsm.consumers.add(streamName, {
         durable_name: consumerName,
         ack_policy: AckPolicy.Explicit,

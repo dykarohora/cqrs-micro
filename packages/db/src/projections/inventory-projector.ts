@@ -8,8 +8,8 @@ import { parseInventoryParts } from './stream-id.js'
 export const inventoryProjector: Projector = {
   eventTypes: ['StockReceived', 'StockReserved', 'StockReleased', 'StockShipped'],
 
-  apply: (event: DomainEvent): any =>
-    Effect.gen(function* () : any {
+  apply: (event: DomainEvent) =>
+    Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const p = event.payload as Record<string, unknown>
 

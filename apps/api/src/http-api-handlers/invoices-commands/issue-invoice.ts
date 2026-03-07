@@ -10,8 +10,8 @@ export const issueInvoiceHandler = HttpApiBuilder.handler(
   CqrsApi,
   'invoicesCommands',
   'issueInvoice',
-  ({ payload }: any) : any =>
-    Effect.gen(function* () : any {
+  ({ payload }) =>
+    Effect.gen(function* () {
       const invoiceId = yield* generateId
       const streamId = forInvoice(invoiceId)
       const command = new InvoiceCommands.Issue({

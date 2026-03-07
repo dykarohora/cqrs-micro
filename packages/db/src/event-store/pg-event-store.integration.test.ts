@@ -32,8 +32,8 @@ const makeEvent = (
   occurredAt: new Date('2026-02-14T00:00:00.000Z'),
 })
 
-describeDb('PgEventStore integration', () : any => {
-  beforeAll(async (): Promise<any> => {
+describeDb('PgEventStore integration', () => {
+  beforeAll(async (): Promise<void> => {
     await runWithClient(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
@@ -70,7 +70,7 @@ describeDb('PgEventStore integration', () : any => {
     )
   })
 
-  beforeEach(async (): Promise<any> => {
+  beforeEach(async (): Promise<void> => {
     await runWithClient(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
@@ -79,7 +79,7 @@ describeDb('PgEventStore integration', () : any => {
     )
   })
 
-  it('appendToStream は events/outbox を同一TXで書き込む', async (): Promise<any> => {
+  it('appendToStream は events/outbox を同一TXで書き込む', async (): Promise<void> => {
     const streamId = 'Order-o-1'
     const events: readonly DomainEvent[] = [
       makeEvent('evt-1', streamId, 'OrderCreated', {
@@ -114,7 +114,7 @@ describeDb('PgEventStore integration', () : any => {
     expect(rows.outbox).toBe(2)
   })
 
-  it('appendToStream で途中失敗した場合にロールバックされる', async (): Promise<any> => {
+  it('appendToStream で途中失敗した場合にロールバックされる', async (): Promise<void> => {
     const streamId = 'Order-o-rollback'
     const duplicateId = 'evt-dup'
     const events: readonly DomainEvent[] = [
@@ -151,7 +151,7 @@ describeDb('PgEventStore integration', () : any => {
     expect(rows.outbox).toBe(0)
   })
 
-  it('expectedVersion 不一致時に ConcurrencyError を返す', async (): Promise<any> => {
+  it('expectedVersion 不一致時に ConcurrencyError を返す', async (): Promise<void> => {
     const streamId = 'Order-o-concurrency'
     const first = makeEvent('evt-first', streamId, 'OrderCreated', {
       orderId: 'o-concurrency',

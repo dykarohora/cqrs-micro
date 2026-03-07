@@ -10,8 +10,8 @@ export const commandResultResponse = (
     { status: 201, headers: Headers.fromInput({ etag: etagHeader(result.version) }) },
   )
 
-export const jsonResponse = (
-  body: unknown,
+export const jsonResponse = <T>(
+  body: T,
   status = 200,
   headers?: Headers.Input,
 ): HttpServerResponse.HttpServerResponse => HttpServerResponse.unsafeJson(

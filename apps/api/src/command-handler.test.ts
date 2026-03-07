@@ -2,31 +2,31 @@ import { Effect, Exit, Layer } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { AggregateNotFoundError } from '@cqrs-micro/core'
 import { AggregateRepository } from '@cqrs-micro/db'
-import { executeCreate, executeUpdate, loadOrInit } from './command-handler.js'
-import { PreconditionFailedError } from './http/version.js'
+import { executeCreate, executeUpdate, executeUpsert, loadOrInit } from './command-handler.js'
+import { PreconditionFailedError } from './command-handler.js'
 
 const makeRepoMock = (opts: {
-  loadResult?: { state: unknown; version: number }
+  loadVersion?: number
   loadError?: AggregateNotFoundError
   saveResult?: { newVersion: number }
-} = {}): Layer.Layer<AggregateRepository> =>
+} = {}) =>
   Layer.succeed(AggregateRepository, {
-    load: (_streamId: any, _initialState: any, _evolve: any): any =>
+    load: <State, Event>(_streamId: string, initialState: State, _evolve: (state: State, event: Event) => State) =>
       opts.loadError
         ? Effect.fail(opts.loadError)
-        : Effect.succeed(opts.loadResult ?? { state: { status: 'Draft' }, version: 1 }),
-    save: (_streamId: any, _events: any, _expectedVersion: any): any =>
+        : Effect.succeed({ state: initialState, version: opts.loadVersion ?? 1 }),
+    save: (_streamId, _events, _expectedVersion) =>
       Effect.succeed(opts.saveResult ?? { newVersion: 2 }),
   })
 
-describe('executeCreate', () : any => {
-  it('decide でイベントを生成し、AggregateRepository.save で保存して 201 を返す', async (): Promise<any> => {
+describe('executeCreate', () => {
+  it('decide でイベントを生成し、AggregateRepository.save で保存して 201 を返す', async (): Promise<void> => {
     const layer = makeRepoMock({ saveResult: { newVersion: 1 } })
 
     const result = await Effect.runPromise(
       executeCreate({
         streamId: 'Order-1',
-        decide: () : any => Effect.succeed([{ _tag: 'OrderCreated' as const }]),
+        decide: () => Effect.succeed([{ _tag: 'OrderCreated' as const }]),
         command: {},
         initialState: { status: 'Initial' },
       }).pipe(Effect.provide(layer)),
@@ -37,13 +37,13 @@ describe('executeCreate', () : any => {
     expect(result.version).toBe(1)
   })
 
-  it('decide が失敗したらエラーが伝播する', async (): Promise<any> => {
+  it('decide が失敗したらエラーが伝播する', async (): Promise<void> => {
     const layer = makeRepoMock()
 
     const exit = await Effect.runPromiseExit(
       executeCreate({
         streamId: 'Order-1',
-        decide: () : any => Effect.fail(new Error('decide failed')),
+        decide: () => Effect.fail(new Error('decide failed')),
         command: {},
         initialState: { status: 'Initial' },
       }).pipe(Effect.provide(layer)),
@@ -53,10 +53,10 @@ describe('executeCreate', () : any => {
   })
 })
 
-describe('executeUpdate', () : any => {
-  it('正常に更新して結果を返す', async (): Promise<any> => {
+describe('executeUpdate', () => {
+  it('正常に更新して結果を返す', async (): Promise<void> => {
     const layer = makeRepoMock({
-      loadResult: { state: { status: 'Draft' }, version: 3 },
+      loadVersion: 3,
       saveResult: { newVersion: 4 },
     })
 
@@ -64,10 +64,10 @@ describe('executeUpdate', () : any => {
       executeUpdate({
         streamId: 'Order-1',
         ifMatchVersion: 3,
-        decide: () : any => Effect.succeed([{ _tag: 'OrderConfirmed' as const }]),
+        decide: () => Effect.succeed([{ _tag: 'OrderConfirmed' as const }]),
         command: {},
         initialState: { status: 'Initial' },
-        evolve: (s, _e: any) : any => s,
+        evolve: (s, _e) => s,
       }).pipe(Effect.provide(layer)),
     )
 
@@ -76,19 +76,19 @@ describe('executeUpdate', () : any => {
     expect(result.version).toBe(4)
   })
 
-  it('If-Match バージョンが不一致なら PreconditionFailedError', async (): Promise<any> => {
+  it('If-Match バージョンが不一致なら PreconditionFailedError', async (): Promise<void> => {
     const layer = makeRepoMock({
-      loadResult: { state: { status: 'Draft' }, version: 5 },
+      loadVersion: 5,
     })
 
     const exit = await Effect.runPromiseExit(
       executeUpdate({
         streamId: 'Order-1',
         ifMatchVersion: 3,
-        decide: () : any => Effect.succeed([{ _tag: 'OrderConfirmed' as const }]),
+        decide: () => Effect.succeed([{ _tag: 'OrderConfirmed' as const }]),
         command: {},
         initialState: { status: 'Initial' },
-        evolve: (s, _e: any) : any => s,
+        evolve: (s, _e) => s,
       }).pipe(Effect.provide(layer)),
     )
 
@@ -100,25 +100,69 @@ describe('executeUpdate', () : any => {
   })
 })
 
-describe('loadOrInit', () : any => {
-  it('集約が存在すれば load した状態を返す', async (): Promise<any> => {
-    const layer = makeRepoMock({ loadResult: { state: { qty: 10 }, version: 2 } })
+describe('executeUpsert', () => {
+  it('未作成集約は version=0 から保存できる', async (): Promise<void> => {
+    const layer = makeRepoMock({
+      loadError: new AggregateNotFoundError({ streamId: 'Inv-1' }),
+      saveResult: { newVersion: 1 },
+    })
 
     const result = await Effect.runPromise(
-      loadOrInit('Inv-1', { qty: 0 }, (s: any, _e: any): any => s).pipe(Effect.provide(layer)),
+      executeUpsert({
+        streamId: 'Inv-1',
+        ifMatchVersion: 0,
+        decide: () => Effect.succeed([{ _tag: 'StockReceived' as const }]),
+        command: {},
+        initialState: { qty: 0 },
+        evolve: (s, _e) => s,
+      }).pipe(Effect.provide(layer)),
     )
 
-    expect(result.state).toEqual({ qty: 10 })
+    expect(result.status).toBe(201)
+    expect(result.version).toBe(1)
+  })
+
+  it('version 不一致なら PreconditionFailedError', async (): Promise<void> => {
+    const layer = makeRepoMock({ loadVersion: 2 })
+
+    const exit = await Effect.runPromiseExit(
+      executeUpsert({
+        streamId: 'Inv-1',
+        ifMatchVersion: 0,
+        decide: () => Effect.succeed([{ _tag: 'StockReceived' as const }]),
+        command: {},
+        initialState: { qty: 0 },
+        evolve: (s, _e) => s,
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(exit._tag).toBe('Failure')
+    if (Exit.isFailure(exit)) {
+      const error = exit.cause._tag === 'Fail' ? exit.cause.error : undefined
+      expect(error).toBeInstanceOf(PreconditionFailedError)
+    }
+  })
+})
+
+describe('loadOrInit', () => {
+  it('集約が存在すれば load した状態を返す', async (): Promise<void> => {
+    const layer = makeRepoMock({ loadVersion: 2 })
+
+    const result = await Effect.runPromise(
+      loadOrInit('Inv-1', { qty: 0 }, (s, _e) => s).pipe(Effect.provide(layer)),
+    )
+
+    expect(result.state).toEqual({ qty: 0 })
     expect(result.version).toBe(2)
   })
 
-  it('集約が存在しなければ初期状態 + version 0 を返す', async (): Promise<any> => {
+  it('集約が存在しなければ初期状態 + version 0 を返す', async (): Promise<void> => {
     const layer = makeRepoMock({
       loadError: new AggregateNotFoundError({ streamId: 'Inv-1' }),
     })
 
     const result = await Effect.runPromise(
-      loadOrInit('Inv-1', { qty: 0 }, (s: any, _e: any): any => s).pipe(Effect.provide(layer)),
+      loadOrInit('Inv-1', { qty: 0 }, (s, _e) => s).pipe(Effect.provide(layer)),
     )
 
     expect(result.state).toEqual({ qty: 0 })

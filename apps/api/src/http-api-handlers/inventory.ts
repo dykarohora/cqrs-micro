@@ -7,7 +7,7 @@ import { shipStockHandler } from './inventory-commands/ship-stock.js'
 import { listAvailabilityHandler } from './inventory-queries/list-availability.js'
 import { listInventoryLedgerHandler } from './inventory-queries/list-inventory-ledger.js'
 
-export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryCommands', (handlers: any) : any =>
+export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryCommands', (handlers) =>
   handlers
     .handle('receiveStock', receiveStockHandler)
     .handle('reserveStock', reserveStockHandler)
@@ -15,7 +15,7 @@ export const inventoryCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invento
     .handle('shipStock', shipStockHandler),
 )
 
-export const inventoryQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryQueries', (handlers: any) : any =>
+export const inventoryQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'inventoryQueries', (handlers) =>
   handlers
     .handle('listAvailability', listAvailabilityHandler)
     .handle('listInventoryLedger', listInventoryLedgerHandler),

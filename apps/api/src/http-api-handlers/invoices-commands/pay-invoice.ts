@@ -11,8 +11,8 @@ export const payInvoiceHandler = HttpApiBuilder.handler(
   CqrsApi,
   'invoicesCommands',
   'payInvoice',
-  ({ payload, path, headers }: any) : any =>
-    Effect.gen(function* () : any {
+  ({ payload, path, headers }) =>
+    Effect.gen(function* () {
       const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
       const streamId = forInvoice(path.id)
       const command = new InvoiceCommands.Pay({ amount: payload.amount })

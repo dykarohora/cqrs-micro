@@ -14,17 +14,17 @@ export const PgAggregateRepositoryLive: Layer.Layer<AggregateRepository, never, 
         streamId: string,
         initialState: State,
         evolve: (state: State, event: Event) => State,
-      ): any =>
+      ) =>
         Effect.gen(function* () {
           const events = yield* store.readStream(streamId)
           if (events.length === 0) {
             return yield* Effect.fail(new AggregateNotFoundError({ streamId }))
           }
-          const state = events.reduce((s, e: any) : any => evolve(s, e as unknown as Event), initialState)
+          const state = events.reduce((s, e) => evolve(s, e as Event), initialState)
           return { state, version: events.length }
         }),
 
-      save: (streamId: string, events: readonly DomainEvent[], expectedVersion: number): any =>
+      save: (streamId: string, events: readonly DomainEvent[], expectedVersion: number) =>
         store.appendToStream(streamId, events, expectedVersion),
     }
   }),

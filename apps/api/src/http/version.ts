@@ -1,16 +1,11 @@
-import { Effect, Data } from 'effect'
+import { Data, Effect } from 'effect'
 
 export class VersionRequiredError extends Data.TaggedError('VersionRequiredError')<{}> {}
 export class InvalidIfMatchError extends Data.TaggedError('InvalidIfMatchError')<{}> {}
 
-export class PreconditionFailedError extends Data.TaggedError('PreconditionFailedError')<{
-  readonly expected: number
-  readonly actual: number
-}> {}
-
 export const etagHeader = (version: number): string => `W/"v${version}"`
 
-export const parseIfMatch = (header: string | undefined): number | undefined => {
+const parseIfMatch = (header: string | undefined): number | undefined => {
   if (!header) return undefined
   // W/"v5" or "v5" or "5"
   const match = header.match(/^(?:W\/)?"v?(\d+)"$/)
@@ -18,15 +13,18 @@ export const parseIfMatch = (header: string | undefined): number | undefined => 
   return Number(match[1])
 }
 
-export const requireIfMatchHeader = (
-  header: string | undefined,
-): Effect.Effect<number, VersionRequiredError | InvalidIfMatchError> => {
-  if (!header) {
-    return Effect.fail(new VersionRequiredError())
-  }
+export const parseIfMatchHeader = (header: string | undefined): Effect.Effect<number, InvalidIfMatchError> => {
+  if (!header) return Effect.fail(new InvalidIfMatchError())
   const version = parseIfMatch(header)
   if (version === undefined) {
     return Effect.fail(new InvalidIfMatchError())
   }
   return Effect.succeed(version)
+}
+
+export const requireIfMatchHeader = (
+  header: string | undefined,
+): Effect.Effect<number, VersionRequiredError | InvalidIfMatchError> => {
+  if (!header) return Effect.fail(new VersionRequiredError())
+  return parseIfMatchHeader(header)
 }

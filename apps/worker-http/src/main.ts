@@ -30,7 +30,7 @@ const routes = HttpRouter.empty.pipe(
 
       return yield* HttpServerResponse.json({ ok: true }, { status: 200 })
     }).pipe(
-      Effect.catchAll((error: any) => {
+      Effect.catchAll((error: unknown) => {
         if (hasTag(error, 'InvalidPushEnvelopeError')) {
           const e = error as { reason: string }
           return HttpServerResponse.json({ ignored: true, reason: e.reason }, { status: 200 })

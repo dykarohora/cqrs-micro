@@ -11,6 +11,6 @@ export interface ReceivedMessage {
   readonly metadata?: EventMetadata
   readonly attempts: number
   readonly receivedAt: Date
-  readonly ack: () => Effect.Effect<void, unknown, never>
-  readonly nack: () => Effect.Effect<void, unknown, never>
+  readonly ack: () => Effect.Effect<void, never, never>
+  readonly nack: () => Effect.Effect<void, Error, never>
 }

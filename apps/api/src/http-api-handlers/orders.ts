@@ -8,7 +8,7 @@ import { shipOrderHandler } from './orders-commands/ship-order.js'
 import { getOrderHandler } from './orders-queries/get-order.js'
 import { listOrdersHandler } from './orders-queries/list-orders.js'
 
-export const ordersCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'ordersCommands', (handlers: any) : any =>
+export const ordersCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'ordersCommands', (handlers) =>
   handlers
     .handle('createOrder', createOrderHandler)
     .handle('addOrderLine', addOrderLineHandler)
@@ -17,7 +17,7 @@ export const ordersCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'ordersComm
     .handle('cancelOrder', cancelOrderHandler),
 )
 
-export const ordersQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'ordersQueries', (handlers: any) : any =>
+export const ordersQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'ordersQueries', (handlers) =>
   handlers
     .handle('getOrder', getOrderHandler)
     .handle('listOrders', listOrdersHandler),

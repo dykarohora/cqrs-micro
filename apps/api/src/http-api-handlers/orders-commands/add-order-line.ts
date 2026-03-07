@@ -11,8 +11,8 @@ export const addOrderLineHandler = HttpApiBuilder.handler(
   CqrsApi,
   'ordersCommands',
   'addOrderLine',
-  ({ payload, path, headers }: any) : any =>
-    Effect.gen(function* () : any {
+  ({ payload, path, headers }) =>
+    Effect.gen(function* () {
       const ifMatchVersion = yield* requireIfMatchHeader(headers['if-match'])
       const lineId = yield* generateId
       const streamId = forOrder(path.id)

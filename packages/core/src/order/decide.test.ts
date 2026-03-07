@@ -39,9 +39,9 @@ const shippedOrder = (): OrderState =>
     new OrderShipped({ shippedAt: '2026-01-02T00:00:00.000Z', trackingNumber }),
   ])
 
-describe('Order decide', () : any => {
-  describe('CreateOrder', () : any => {
-    it('初期状態から OrderCreated が生成される', () : any => {
+describe('Order decide', () => {
+  describe('CreateOrder', () => {
+    it('初期状態から OrderCreated が生成される', () => {
       const events = Effect.runSync(decide(new CreateOrder({ orderId, customerId, orderNumber }), initialState))
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('OrderCreated')
@@ -53,11 +53,11 @@ describe('Order decide', () : any => {
       expect(events[0].orderNumber).toBe(orderNumber)
     })
 
-    it('作成済み状態では OrderAlreadyCreatedError で失敗する', () : any => {
+    it('作成済み状態では OrderAlreadyCreatedError で失敗する', () => {
       expect.assertions(1)
       Effect.runSync(
         decide(new CreateOrder({ orderId, customerId, orderNumber }), draftOrder()).pipe(
-          Effect.catchTag('OrderAlreadyCreatedError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('OrderAlreadyCreatedError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.orderId).toBe(orderId)
             }),
@@ -67,11 +67,11 @@ describe('Order decide', () : any => {
     })
   })
 
-  describe('AddLine', () : any => {
+  describe('AddLine', () => {
     it.each([
       { quantity: 1, unitPrice: 0 },
       { quantity: 2, unitPrice: 1000 },
-    ])('Draft状態で明細を追加できる (quantity=$quantity unitPrice=$unitPrice)', ({ quantity, unitPrice }: any) : any => {
+    ])('Draft状態で明細を追加できる (quantity=$quantity unitPrice=$unitPrice)', ({ quantity, unitPrice }) => {
       const events = Effect.runSync(
         decide(
           new AddLine({ lineId: 'l-1', productId: 'p-1', productName: 'Widget', quantity, unitPrice }),
@@ -93,11 +93,11 @@ describe('Order decide', () : any => {
     it.each([
       { name: 'Confirmed', state: confirmedOrder(), status: 'Confirmed' },
       { name: 'Cancelled', state: cancelledOrder(), status: 'Cancelled' },
-    ])('Draft以外(%s)では OrderNotDraftError で失敗する', ({ state, status }: any) : any => {
+    ])('Draft以外(%s)では OrderNotDraftError で失敗する', ({ state, status }) => {
       expect.assertions(2)
       Effect.runSync(
         decide(new AddLine({ lineId: 'l-2', productId: 'p-2', productName: 'Gadget', quantity: 1, unitPrice: 500 }), state).pipe(
-          Effect.catchTag('OrderNotDraftError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('OrderNotDraftError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.status).toBe(status)
               expect(error.action).toBe('addLine')
@@ -108,8 +108,8 @@ describe('Order decide', () : any => {
     })
   })
 
-  describe('Confirm', () : any => {
-    it('Draft + 明細ありで確定できる', () : any => {
+  describe('Confirm', () => {
+    it('Draft + 明細ありで確定できる', () => {
       const events = Effect.runSync(decide(new Confirm({}), draftOrderWithLine()))
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('OrderConfirmed')
@@ -119,11 +119,11 @@ describe('Order decide', () : any => {
       expect(events[0].confirmedAt).toEqual(expect.any(String))
     })
 
-    it('明細なしでは NoLinesError で失敗する', () : any => {
+    it('明細なしでは NoLinesError で失敗する', () => {
       expect.assertions(1)
       Effect.runSync(
         decide(new Confirm({}), draftOrder()).pipe(
-          Effect.catchTag('NoLinesError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('NoLinesError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error._tag).toBe('NoLinesError')
             }),
@@ -132,11 +132,11 @@ describe('Order decide', () : any => {
       )
     })
 
-    it('Draft以外では OrderNotDraftError で失敗する', () : any => {
+    it('Draft以外では OrderNotDraftError で失敗する', () => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Confirm({}), confirmedOrder()).pipe(
-          Effect.catchTag('OrderNotDraftError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('OrderNotDraftError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.status).toBe('Confirmed')
               expect(error.action).toBe('confirm')
@@ -147,8 +147,8 @@ describe('Order decide', () : any => {
     })
   })
 
-  describe('Ship', () : any => {
-    it('Confirmed状態で出荷できる', () : any => {
+  describe('Ship', () => {
+    it('Confirmed状態で出荷できる', () => {
       const events = Effect.runSync(decide(new Ship({ trackingNumber }), confirmedOrder()))
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('OrderShipped')
@@ -162,11 +162,11 @@ describe('Order decide', () : any => {
     it.each([
       { name: 'Draft', state: draftOrderWithLine(), status: 'Draft' },
       { name: 'Cancelled', state: cancelledOrder(), status: 'Cancelled' },
-    ])('Confirmed以外(%s)では OrderNotConfirmedError で失敗する', ({ state, status }: any) : any => {
+    ])('Confirmed以外(%s)では OrderNotConfirmedError で失敗する', ({ state, status }) => {
       expect.assertions(1)
       Effect.runSync(
         decide(new Ship({ trackingNumber }), state).pipe(
-          Effect.catchTag('OrderNotConfirmedError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('OrderNotConfirmedError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.status).toBe(status)
             }),
@@ -176,11 +176,11 @@ describe('Order decide', () : any => {
     })
   })
 
-  describe('Cancel', () : any => {
+  describe('Cancel', () => {
     it.each([
       { state: draftOrder(), reason: '気が変わった' },
       { state: confirmedOrder(), reason: '在庫切れ' },
-    ])('キャンセル可能状態でキャンセルできる (reason=$reason)', ({ state, reason }: any) : any => {
+    ])('キャンセル可能状態でキャンセルできる (reason=$reason)', ({ state, reason }) => {
       const events = Effect.runSync(decide(new Cancel({ reason }), state))
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('OrderCancelled')
@@ -194,11 +194,11 @@ describe('Order decide', () : any => {
     it.each([
       { name: 'Initial', state: initialState, status: 'Initial' },
       { name: 'Shipped', state: shippedOrder(), status: 'Shipped' },
-    ])('取消不可状態(%s)では OrderNotCancellableError で失敗する', ({ state, status }: any) : any => {
+    ])('取消不可状態(%s)では OrderNotCancellableError で失敗する', ({ state, status }) => {
       expect.assertions(1)
       Effect.runSync(
         decide(new Cancel({ reason: '返品' }), state).pipe(
-          Effect.catchTag('OrderNotCancellableError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('OrderNotCancellableError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.status).toBe(status)
             }),

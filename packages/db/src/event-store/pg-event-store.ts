@@ -1,4 +1,4 @@
-import { Effect, Layer } from 'effect'
+import { Effect, Layer, Option } from 'effect'
 import { SqlClient } from '@effect/sql'
 import type { SqlError } from '@effect/sql/SqlError'
 import * as PgClient from '@effect/sql-pg/PgClient'
@@ -22,7 +22,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
       })
 
     return {
-      appendToStream: (streamId: string, events: readonly DomainEvent[], expectedVersion: number): any =>
+      appendToStream: (streamId: string, events: readonly DomainEvent[], expectedVersion: number) =>
         sql.withTransaction(
           Effect.gen(function* () {
             const currentVersion = yield* getCurrentVersion(streamId)
@@ -51,17 +51,19 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
             return { newVersion: version }
           }),
         ).pipe(
-          Effect.catchAll((e: any) : any => {
+          Effect.catchSome((e) => {
             if (e instanceof Error && e.message.includes('uq_events_stream_version')) {
-              return Effect.flatMap(getCurrentVersion(streamId), (actualVersion: any) : any =>
-                Effect.fail(new ConcurrencyError({ streamId, expectedVersion, actualVersion })),
+              return Option.some(
+                Effect.flatMap(getCurrentVersion(streamId), (actualVersion: number) =>
+                  Effect.fail(new ConcurrencyError({ streamId, expectedVersion, actualVersion })),
+                ),
               )
             }
-            return Effect.fail(e)
+            return Option.none()
           }),
         ),
 
-      readStream: (streamId: string, fromVersion = 0): any =>
+      readStream: (streamId: string, fromVersion = 0) =>
         Effect.gen(function* () {
           const rows = yield* sql`
             SELECT event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at

@@ -27,8 +27,8 @@ const makeValidEnvelope = (overrides?: Record<string, unknown>): {
   },
 })
 
-describe('decodePushEnvelope', () : any => {
-  it('Pub/Sub push envelope を ReceivedMessage に変換できる', () : any => {
+describe('decodePushEnvelope', () => {
+  it('Pub/Sub push envelope を ReceivedMessage に変換できる', () => {
     const envelope = makeValidEnvelope()
 
     const message = Effect.runSync(decodePushEnvelope(envelope))
@@ -38,12 +38,12 @@ describe('decodePushEnvelope', () : any => {
     expect(message.attempts).toBe(3)
   })
 
-  it('不正フォーマットは InvalidPushEnvelopeError', () : any => {
+  it('不正フォーマットは InvalidPushEnvelopeError', () => {
     const error = Effect.runSync(Effect.flip(decodePushEnvelope({ message: { data: '%%%' } })))
     expect(error._tag).toBe('InvalidPushEnvelopeError')
   })
 
-  it('不正な日時は InvalidPushEnvelopeError', () : any => {
+  it('不正な日時は InvalidPushEnvelopeError', () => {
     const envelope = {
       message: {
         messageId: 'm-1',
@@ -62,20 +62,20 @@ describe('decodePushEnvelope', () : any => {
     expect(error._tag).toBe('InvalidPushEnvelopeError')
   })
 
-  it('ack() は Effect.void を返す', () : any => {
+  it('ack() は Effect.void を返す', () => {
     const message = Effect.runSync(decodePushEnvelope(makeValidEnvelope()))
     const result = Effect.runSync(message.ack())
     expect(result).toBeUndefined()
   })
 
-  it('nack() は RetryableNackError で失敗する', () : any => {
+  it('nack() は RetryableNackError で失敗する', () => {
     const message = Effect.runSync(decodePushEnvelope(makeValidEnvelope()))
     const error = Effect.runSync(Effect.flip(message.nack()))
     expect(error).toBeInstanceOf(RetryableNackError)
     expect((error as RetryableNackError)._tag).toBe('RetryableNackError')
   })
 
-  it('metadata が反映される', () : any => {
+  it('metadata が反映される', () => {
     const envelope = makeValidEnvelope({
       metadata: { correlationId: 'corr-1', causationId: 'cause-1' },
     })
@@ -84,7 +84,7 @@ describe('decodePushEnvelope', () : any => {
     expect(message.metadata).toEqual({ correlationId: 'corr-1', causationId: 'cause-1' })
   })
 
-  it('eventId 未指定時は messageId にフォールバックする', () : any => {
+  it('eventId 未指定時は messageId にフォールバックする', () => {
     const envelope = {
       message: {
         messageId: 'msg-fallback',
@@ -103,7 +103,7 @@ describe('decodePushEnvelope', () : any => {
     expect(message.eventId).toBe('msg-fallback')
   })
 
-  it('deliveryAttempt が attributes 内にある場合も取得できる', () : any => {
+  it('deliveryAttempt が attributes 内にある場合も取得できる', () => {
     const envelope = {
       message: {
         messageId: 'm-1',
@@ -123,7 +123,7 @@ describe('decodePushEnvelope', () : any => {
     expect(message.attempts).toBe(7)
   })
 
-  it('payload undefined のエラー', () : any => {
+  it('payload undefined のエラー', () => {
     const envelope = {
       message: {
         messageId: 'm-1',

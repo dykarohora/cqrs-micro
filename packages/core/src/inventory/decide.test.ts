@@ -17,9 +17,9 @@ const stateWithReservation = (onHand: number, reserved: number): InventoryState 
     new StockReserved({ orderId, quantity: reserved }),
   ])
 
-describe('Inventory decide', () : any => {
-  describe('ReceiveStock', () : any => {
-    it.each([1, 100])('入庫 quantity=%i で StockReceived イベントが生成される', (quantity: any) : any => {
+describe('Inventory decide', () => {
+  describe('ReceiveStock', () => {
+    it.each([1, 100])('入庫 quantity=%i で StockReceived イベントが生成される', (quantity) => {
       const events = Effect.runSync(
         decide(new ReceiveStock({ warehouseId, productId, quantity, reference }), initialState),
       )
@@ -36,7 +36,7 @@ describe('Inventory decide', () : any => {
     })
   })
 
-  describe('Reserve', () : any => {
+  describe('Reserve', () => {
     it.each([
       { onHand: 10, reserved: 0, request: 1 },
       { onHand: 10, reserved: 0, request: 10 },
@@ -45,7 +45,7 @@ describe('Inventory decide', () : any => {
       onHand,
       reserved,
       request,
-    }: any) : any => {
+    }) => {
       const state = stateWithReservation(onHand, reserved)
       const events = Effect.runSync(decide(new Reserve({ orderId, quantity: request }), state))
       expect(events).toHaveLength(1)
@@ -65,12 +65,12 @@ describe('Inventory decide', () : any => {
       reserved,
       request,
       availableQuantity,
-    }: any) : any => {
+    }) => {
       expect.assertions(2)
       const state = stateWithReservation(onHand, reserved)
       Effect.runSync(
         decide(new Reserve({ orderId, quantity: request }), state).pipe(
-          Effect.catchTag('InsufficientStockError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('InsufficientStockError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.available).toBe(availableQuantity)
               expect(error.requested).toBe(request)
@@ -80,12 +80,12 @@ describe('Inventory decide', () : any => {
       )
     })
 
-    it('引当可能数を超える引当は失敗する', () : any => {
+    it('引当可能数を超える引当は失敗する', () => {
       expect.assertions(2)
       const state = stateWithReservation(100, 90)
       Effect.runSync(
         decide(new Reserve({ orderId: 'order-02', quantity: 20 }), state).pipe(
-          Effect.catchTag('InsufficientStockError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('InsufficientStockError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.available).toBe(10)
               expect(error.requested).toBe(20)
@@ -96,11 +96,11 @@ describe('Inventory decide', () : any => {
     })
   })
 
-  describe('Release', () : any => {
+  describe('Release', () => {
     it.each([
       { reserved: 10, request: 1 },
       { reserved: 10, request: 10 },
-    ])('予約済み分を解放できる (reserved=$reserved request=$request)', ({ reserved, request }: any) : any => {
+    ])('予約済み分を解放できる (reserved=$reserved request=$request)', ({ reserved, request }) => {
       const state = stateWithReservation(100, reserved)
       const events = Effect.runSync(decide(new Release({ orderId, quantity: request, reason: releaseReason }), state))
       expect(events).toHaveLength(1)
@@ -116,12 +116,12 @@ describe('Inventory decide', () : any => {
     it.each([
       { reserved: 0, request: 1 },
       { reserved: 10, request: 11 },
-    ])('予約数超過の解放は失敗する (reserved=$reserved request=$request)', ({ reserved, request }: any) : any => {
+    ])('予約数超過の解放は失敗する (reserved=$reserved request=$request)', ({ reserved, request }) => {
       expect.assertions(2)
       const state = stateWithReservation(100, reserved)
       Effect.runSync(
         decide(new Release({ orderId, quantity: request, reason: '補正' }), state).pipe(
-          Effect.catchTag('ReleaseExceedsReservedError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('ReleaseExceedsReservedError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.reserved).toBe(reserved)
               expect(error.requested).toBe(request)
@@ -132,11 +132,11 @@ describe('Inventory decide', () : any => {
     })
   })
 
-  describe('ShipStock', () : any => {
+  describe('ShipStock', () => {
     it.each([
       { reserved: 10, request: 1 },
       { reserved: 10, request: 10 },
-    ])('予約済み分を出荷できる (reserved=$reserved request=$request)', ({ reserved, request }: any) : any => {
+    ])('予約済み分を出荷できる (reserved=$reserved request=$request)', ({ reserved, request }) => {
       const state = stateWithReservation(100, reserved)
       const events = Effect.runSync(decide(new ShipStock({ orderId, quantity: request }), state))
       expect(events).toHaveLength(1)
@@ -151,12 +151,12 @@ describe('Inventory decide', () : any => {
     it.each([
       { reserved: 0, request: 1 },
       { reserved: 10, request: 11 },
-    ])('予約数超過の出荷は失敗する (reserved=$reserved request=$request)', ({ reserved, request }: any) : any => {
+    ])('予約数超過の出荷は失敗する (reserved=$reserved request=$request)', ({ reserved, request }) => {
       expect.assertions(2)
       const state = stateWithReservation(100, reserved)
       Effect.runSync(
         decide(new ShipStock({ orderId, quantity: request }), state).pipe(
-          Effect.catchTag('ShipExceedsReservedError', (error: any): Effect.Effect<void, never, never> =>
+          Effect.catchTag('ShipExceedsReservedError', (error): Effect.Effect<void, never, never> =>
             Effect.sync((): void => {
               expect(error.reserved).toBe(reserved)
               expect(error.requested).toBe(request)

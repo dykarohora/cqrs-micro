@@ -25,7 +25,7 @@ const program = Effect.gen(function* () {
 
   yield* source.setup
 
-  yield* source.run((message: ReceivedMessage): Effect.Effect<void, unknown, never> =>
+  yield* source.run((message: ReceivedMessage) =>
     Effect.gen(function* () {
       yield* Effect.sync((): void =>
         console.log(

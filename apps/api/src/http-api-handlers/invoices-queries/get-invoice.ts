@@ -7,8 +7,8 @@ import { handleError } from '../../http/error-handler.js'
 import { etagHeader } from '../../http/version.js'
 import { jsonResponse } from '../common.js'
 
-export const getInvoiceHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQueries', 'getInvoice', ({ path }: any) : any =>
-  Effect.gen(function* () : any {
+export const getInvoiceHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQueries', 'getInvoice', ({ path }) =>
+  Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     const invoices = yield* sql`SELECT * FROM invoices WHERE id = ${path.id}`
     if (invoices.length === 0) {
