@@ -1,6 +1,5 @@
 import { unwrapEnvelopeEvolve, wrapEvents } from '@cqrs-micro/core'
-import { AggregateRepository } from '@cqrs-micro/db'
-import type { SqlError } from '@effect/sql'
+import { AggregateRepository, type EventStoreError } from '@cqrs-micro/db'
 import { Data, Effect } from 'effect'
 
 interface CreateOptions<Command, State, Event, E> {
@@ -88,7 +87,7 @@ export const loadOrInit = <State, Event>(
   streamId: string,
   initialState: State,
   evolve: (state: State, event: Event) => State,
-): Effect.Effect<{ readonly state: State; readonly version: number }, SqlError.SqlError, AggregateRepository> =>
+): Effect.Effect<{ readonly state: State; readonly version: number }, EventStoreError, AggregateRepository> =>
   Effect.gen(function* () {
     const repo = yield* AggregateRepository
     return yield* repo

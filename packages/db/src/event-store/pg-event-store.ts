@@ -1,17 +1,17 @@
 import type { DomainEvent, EventMetadata } from '@cqrs-micro/core'
 import { ConcurrencyError } from '@cqrs-micro/core'
 import { SqlClient } from '@effect/sql'
-import type { SqlError } from '@effect/sql/SqlError'
 import * as PgClient from '@effect/sql-pg/PgClient'
 import { Effect, Layer, Option } from 'effect'
 import { EventStore } from './event-store.js'
+import { EventStoreError } from './event-store-error.js'
 
 export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClient | PgClient.PgClient> = Layer.effect(
   EventStore,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     const pg = yield* PgClient.PgClient
-    const getCurrentVersion = (streamId: string): Effect.Effect<number, SqlError> =>
+    const getCurrentVersion = (streamId: string): Effect.Effect<number, EventStoreError> =>
       Effect.gen(function* () {
         const rows = yield* sql`
           SELECT COALESCE(MAX(stream_version), 0) AS current_version
@@ -19,7 +19,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
           WHERE stream_id = ${streamId}
         `
         return Number(rows[0]?.current_version ?? 0)
-      })
+      }).pipe(Effect.mapError((e) => new EventStoreError({ originalError: e })))
 
     return {
       appendToStream: <E>(streamId: string, events: readonly DomainEvent<E>[], expectedVersion: number) =>
@@ -63,6 +63,11 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
               }
               return Option.none()
             }),
+            Effect.mapError((e): ConcurrencyError | EventStoreError =>
+              e._tag === 'ConcurrencyError' || e._tag === 'EventStoreError'
+                ? e
+                : new EventStoreError({ originalError: e }),
+            ),
           ),
 
       readStream: <E>(streamId: string, fromVersion = 0) =>
@@ -83,7 +88,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
               occurredAt: new Date(row.occurred_at as string),
             }),
           )
-        }),
+        }).pipe(Effect.mapError((e) => new EventStoreError({ originalError: e }))),
     }
   }),
 )

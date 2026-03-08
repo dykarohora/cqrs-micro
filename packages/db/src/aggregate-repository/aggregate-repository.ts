@@ -1,7 +1,7 @@
 import type { ConcurrencyError, DomainEvent } from '@cqrs-micro/core'
 import { AggregateNotFoundError } from '@cqrs-micro/core'
-import type { SqlError } from '@effect/sql/SqlError'
 import { Context, Effect, Layer } from 'effect'
+import type { EventStoreError } from '../event-store/event-store-error.js'
 import { EventStore } from '../event-store/event-store.js'
 
 export interface AggregateRepositoryService {
@@ -9,13 +9,13 @@ export interface AggregateRepositoryService {
     streamId: string,
     initialState: State,
     evolve: (state: State, event: DomainEvent<E>) => State,
-  ) => Effect.Effect<{ readonly state: State; readonly version: number }, AggregateNotFoundError | SqlError>
+  ) => Effect.Effect<{ readonly state: State; readonly version: number }, AggregateNotFoundError | EventStoreError>
 
   readonly save: <E>(
     streamId: string,
     events: readonly DomainEvent<E>[],
     expectedVersion: number,
-  ) => Effect.Effect<{ readonly newVersion: number }, ConcurrencyError | SqlError>
+  ) => Effect.Effect<{ readonly newVersion: number }, ConcurrencyError | EventStoreError>
 }
 
 export class AggregateRepository extends Context.Tag('AggregateRepository')<

@@ -5,6 +5,7 @@ export { SqlClient } from '@effect/sql'
 // event store
 export { EventStore } from './event-store/event-store.js'
 export type { EventStoreService } from './event-store/event-store.js'
+export { EventStoreError } from './event-store/event-store-error.js'
 export { PgEventStoreLive } from './event-store/pg-event-store.js'
 
 // aggregate repository
