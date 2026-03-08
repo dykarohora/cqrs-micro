@@ -1,9 +1,9 @@
 // shared
 export { fold } from './shared/decider.js'
 export type { Decider } from './shared/decider.js'
-export type { EventMetadata } from './shared/domain-event.js'
-export { wrapEvents, unwrapEnvelopeEvolve } from './shared/event-envelope.js'
+export { EventMetadata } from './shared/domain-event.js'
 export type { DomainEvent } from './shared/domain-event.js'
+export { wrapEvents, unwrapEnvelopeEvolve } from './shared/event-envelope.js'
 export {
   AggregateNotFoundError,
   ConcurrencyError,
