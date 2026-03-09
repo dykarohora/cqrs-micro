@@ -43,6 +43,6 @@ export const listInventoryLedgerHandler = HttpApiBuilder.handler(
             : yield* sql`SELECT count(*)::int as total FROM inventory_ledger`
 
       const total = countResult[0]?.total ?? 0
-      return jsonResponse({ items, total }, 200)
+      return yield* jsonResponse({ items, total }, 200)
     }).pipe(Effect.catchAll(handleError)),
 )

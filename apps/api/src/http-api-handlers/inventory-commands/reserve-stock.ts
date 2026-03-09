@@ -27,6 +27,6 @@ export const reserveStockHandler = HttpApiBuilder.handler(
         evolve: Inventory.evolve,
         decide: Inventory.decideReserve,
       })
-      return commandResultResponse(result)
+      return yield* commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),
 )

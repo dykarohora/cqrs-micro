@@ -21,6 +21,6 @@ export const listInvoicesHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQuer
       : yield* sql`SELECT count(*)::int as total FROM invoices`
 
     const total = countResult[0]?.total ?? 0
-    return jsonResponse({ items, total }, 200)
+    return yield* jsonResponse({ items, total }, 200)
   }).pipe(Effect.catchAll(handleError)),
 )

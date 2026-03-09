@@ -24,6 +24,6 @@ export const cancelOrderHandler = HttpApiBuilder.handler(
         evolve: Order.evolve,
         decide: Order.decide,
       })
-      return commandResultResponse(result)
+      return yield* commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),
 )

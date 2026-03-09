@@ -28,6 +28,6 @@ export const issueInvoiceHandler = HttpApiBuilder.handler(
         initialState: Invoice.initialState,
         decide: Invoice.decide,
       })
-      return commandResultResponse(result)
+      return yield* commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),
 )

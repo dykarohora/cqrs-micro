@@ -25,6 +25,6 @@ export const createOrderHandler = HttpApiBuilder.handler(
         initialState: Order.initialState,
         decide: Order.decide,
       })
-      return commandResultResponse(result)
+      return yield* commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),
 )

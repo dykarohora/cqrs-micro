@@ -12,12 +12,12 @@ export const getOrderHandler = HttpApiBuilder.handler(CqrsApi, 'ordersQueries', 
     const sql = yield* SqlClient.SqlClient
     const orders = yield* sql`SELECT * FROM orders WHERE id = ${path.id}`
     if (orders.length === 0) {
-      return jsonResponse({ error: 'Not Found' }, 404)
+      return yield* jsonResponse({ error: 'Not Found' }, 404)
     }
     const order = orders[0]
     const lines = yield* sql`SELECT * FROM order_lines WHERE order_id = ${path.id} ORDER BY id`
     const version = order.version as number
-    return jsonResponse(
+    return yield* jsonResponse(
       { ...order, lines },
       200,
       Headers.fromInput({ etag: etagHeader(version) }),

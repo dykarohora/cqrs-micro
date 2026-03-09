@@ -34,6 +34,6 @@ export const receiveStockHandler = HttpApiBuilder.handler(
         decide: Inventory.decideReceiveStock,
       })
 
-      return commandResultResponse({ streamId: result.streamId, version: result.version })
+      return yield* commandResultResponse({ streamId: result.streamId, version: result.version })
     }).pipe(Effect.catchAll(handleError)),
 )

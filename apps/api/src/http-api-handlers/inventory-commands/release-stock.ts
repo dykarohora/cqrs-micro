@@ -32,6 +32,6 @@ export const releaseStockHandler = HttpApiBuilder.handler(
         decide: Inventory.decideRelease,
       })
 
-      return commandResultResponse(result)
+      return yield* commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),
 )

@@ -12,12 +12,12 @@ export const getInvoiceHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQuerie
     const sql = yield* SqlClient.SqlClient
     const invoices = yield* sql`SELECT * FROM invoices WHERE id = ${path.id}`
     if (invoices.length === 0) {
-      return jsonResponse({ error: 'Not Found' }, 404)
+      return yield* jsonResponse({ error: 'Not Found' }, 404)
     }
     const invoice = invoices[0]
     const lines = yield* sql`SELECT * FROM invoice_lines WHERE invoice_id = ${path.id} ORDER BY id`
     const version = invoice.version as number
-    return jsonResponse(
+    return yield* jsonResponse(
       { ...invoice, lines },
       200,
       Headers.fromInput({ etag: etagHeader(version) }),

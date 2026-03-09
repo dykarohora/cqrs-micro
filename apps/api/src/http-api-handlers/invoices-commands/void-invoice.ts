@@ -24,6 +24,6 @@ export const voidInvoiceHandler = HttpApiBuilder.handler(
         evolve: Invoice.evolve,
         decide: Invoice.decide,
       })
-      return commandResultResponse(result)
+      return yield* commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),
 )

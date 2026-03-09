@@ -23,11 +23,11 @@ export const listAvailabilityHandler = HttpApiBuilder.handler(
           WHERE warehouse_id = ${warehouseId} AND product_id = ${productId}
         `
         if (items.length === 0) {
-          return jsonResponse({ error: 'Not Found' }, 404)
+          return yield* jsonResponse({ error: 'Not Found' }, 404)
         }
         const item = items[0]
         const version = item.version as number
-        return jsonResponse(item, 200, Headers.fromInput({ etag: etagHeader(version) }))
+        return yield* jsonResponse(item, 200, Headers.fromInput({ etag: etagHeader(version) }))
       }
 
       const items = warehouseId
@@ -36,6 +36,6 @@ export const listAvailabilityHandler = HttpApiBuilder.handler(
           ? yield* sql`SELECT * FROM inventory_items WHERE product_id = ${productId} ORDER BY warehouse_id`
           : yield* sql`SELECT * FROM inventory_items ORDER BY warehouse_id, product_id`
 
-      return jsonResponse({ items, total: items.length }, 200)
+      return yield* jsonResponse({ items, total: items.length }, 200)
     }).pipe(Effect.catchAll(handleError)),
 )
