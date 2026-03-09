@@ -88,6 +88,26 @@ export function decide(
   }
 }
 
+export const decideReceiveStock = (
+  command: ReceiveStock,
+  state: InventoryState,
+): Effect.Effect<readonly InventoryEvent[]> => decide(command, state)
+
+export const decideReserve = (
+  command: Reserve,
+  state: InventoryState,
+): Effect.Effect<readonly InventoryEvent[], InsufficientStockError> => decide(command, state)
+
+export const decideRelease = (
+  command: Release,
+  state: InventoryState,
+): Effect.Effect<readonly InventoryEvent[], ReleaseExceedsReservedError> => decide(command, state)
+
+export const decideShipStock = (
+  command: ShipStock,
+  state: InventoryState,
+): Effect.Effect<readonly InventoryEvent[], ShipExceedsReservedError> => decide(command, state)
+
 /** 在庫イベントを状態へ反映する。 */
 export const evolve = (state: InventoryState, event: InventoryEvent): InventoryState => {
   switch (event._tag) {

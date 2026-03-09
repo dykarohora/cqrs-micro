@@ -1,17 +1,11 @@
 import { CqrsApi } from '@cqrs-micro/contracts'
-import { forInventory, Inventory, InventoryCommands, InventoryErrors, type InventoryEvents } from '@cqrs-micro/core'
+import { forInventory, Inventory, InventoryCommands } from '@cqrs-micro/core'
 import { HttpApiBuilder } from '@effect/platform'
 import { Effect } from 'effect'
 import { executeUpdate } from '../../command-handler.js'
 import { handleError } from '../../http/error-handler.js'
 import { requireIfMatchHeader } from '../../http/version.js'
 import { commandResultResponse } from '../common.js'
-
-const decideReserve = (
-  command: InventoryCommands.Reserve,
-  state: Inventory.InventoryState,
-): Effect.Effect<readonly InventoryEvents.InventoryEvent[], InventoryErrors.InsufficientStockError> =>
-  Inventory.decide(command, state)
 
 export const reserveStockHandler = HttpApiBuilder.handler(
   CqrsApi,
@@ -31,7 +25,7 @@ export const reserveStockHandler = HttpApiBuilder.handler(
         command,
         initialState: Inventory.initialState,
         evolve: Inventory.evolve,
-        decide: decideReserve,
+        decide: Inventory.decideReserve,
       })
       return commandResultResponse(result)
     }).pipe(Effect.catchAll(handleError)),

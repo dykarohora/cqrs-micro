@@ -1,9 +1,8 @@
 import { CqrsApi } from '@cqrs-micro/contracts'
-import { forInventory, Inventory, InventoryCommands, wrapEvents } from '@cqrs-micro/core'
-import { AggregateRepository } from '@cqrs-micro/db'
+import { forInventory, Inventory, InventoryCommands } from '@cqrs-micro/core'
 import { HttpApiBuilder } from '@effect/platform'
 import { Effect } from 'effect'
-import { ensureExpectedVersion, loadOrInit } from '../../command-handler.js'
+import { executeUpsert } from '../../command-handler.js'
 import { handleError } from '../../http/error-handler.js'
 import { parseIfMatchHeader } from '../../http/version.js'
 import { commandResultResponse } from '../common.js'
@@ -14,16 +13,11 @@ export const receiveStockHandler = HttpApiBuilder.handler(
   'receiveStock',
   ({ payload, headers }) =>
     Effect.gen(function* () {
-      // イベントの履歴をつかって、集約インスタンスの現在の状態を再現する
-      const streamId = forInventory(payload.warehouseId, payload.productId)
-      const { state, version: currentVersion } = yield* loadOrInit(streamId, Inventory.initialState, Inventory.evolve)
-
-      // クライアントが意図した通りのバージョニングかを確認する（アプリケーションでの楽観的ロック）
       const ifMatchHeader = headers['if-match']
-      const expectedVersion = ifMatchHeader === undefined ? 0 : yield* parseIfMatchHeader(ifMatchHeader)
-      yield* ensureExpectedVersion(expectedVersion, currentVersion)
+      const ifMatchVersion = ifMatchHeader === undefined ? 0 : yield* parseIfMatchHeader(ifMatchHeader)
 
-      // コマンドを実行してイベントを生成する
+      const streamId = forInventory(payload.warehouseId, payload.productId)
+
       const command = new InventoryCommands.ReceiveStock({
         warehouseId: payload.warehouseId,
         productId: payload.productId,
@@ -31,14 +25,15 @@ export const receiveStockHandler = HttpApiBuilder.handler(
         reference: payload.reference,
       })
 
-      const events = yield* Inventory.decide(command, state)
+      const result = yield* executeUpsert({
+        streamId,
+        ifMatchVersion,
+        command,
+        initialState: Inventory.initialState,
+        evolve: Inventory.evolve,
+        decide: Inventory.decideReceiveStock,
+      })
 
-      // イベントの記録
-      const repo = yield* AggregateRepository
-      const wrapped = yield* wrapEvents(streamId, events)
-      const { newVersion } = yield* repo.save(streamId, wrapped, currentVersion)
-
-      // レスポンスの生成
-      return commandResultResponse({ streamId, version: newVersion })
+      return commandResultResponse({ streamId: result.streamId, version: result.version })
     }).pipe(Effect.catchAll(handleError)),
 )
