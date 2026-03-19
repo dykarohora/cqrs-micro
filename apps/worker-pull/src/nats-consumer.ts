@@ -1,8 +1,9 @@
-import { AckPolicy, connect, type JsMsg, type NatsConnection } from 'nats'
 import type { EventMetadata } from '@cqrs-micro/core'
 import type { ReceivedMessage } from '@cqrs-micro/messaging'
-import { Config, type ConfigError, Effect, type Scope } from 'effect'
-import type { UnknownException } from 'effect/Cause'
+import { AckPolicy, type JsMsg, jetstream, jetstreamManager } from '@nats-io/jetstream'
+import { connect, type NatsConnection } from '@nats-io/transport-node'
+import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
+import { UnknownException } from 'effect/Cause'
 
 export type JetStreamEnvelope = {
   readonly eventId: string
@@ -28,33 +29,29 @@ type DebeziumEnvelope = {
   readonly payload: unknown
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-const hasString = (obj: Record<string, unknown>, key: string): boolean =>
-  key in obj && typeof obj[key] === 'string'
+const hasString = (obj: Record<string, unknown>, key: string): boolean => key in obj && typeof obj[key] === 'string'
 
-const hasNumber = (obj: Record<string, unknown>, key: string): boolean =>
-  key in obj && typeof obj[key] === 'number'
+const hasNumber = (obj: Record<string, unknown>, key: string): boolean => key in obj && typeof obj[key] === 'number'
 
 const isJetStreamEnvelope = (value: unknown): value is JetStreamEnvelope =>
-  isObject(value)
-  && hasString(value, 'eventId')
-  && hasString(value, 'streamId')
-  && hasNumber(value, 'streamVersion')
-  && hasString(value, 'eventType')
-  && 'payload' in value
+  isObject(value) &&
+  hasString(value, 'eventId') &&
+  hasString(value, 'streamId') &&
+  hasNumber(value, 'streamVersion') &&
+  hasString(value, 'eventType') &&
+  'payload' in value
 
 const isOutboxRecord = (value: unknown): value is OutboxRecord =>
-  isObject(value)
-  && hasString(value, 'event_id')
-  && hasString(value, 'stream_id')
-  && hasNumber(value, 'stream_version')
-  && hasString(value, 'event_type')
-  && 'payload' in value
+  isObject(value) &&
+  hasString(value, 'event_id') &&
+  hasString(value, 'stream_id') &&
+  hasNumber(value, 'stream_version') &&
+  hasString(value, 'event_type') &&
+  'payload' in value
 
-const isDebeziumEnvelope = (value: unknown): value is DebeziumEnvelope =>
-  isObject(value) && 'payload' in value
+const isDebeziumEnvelope = (value: unknown): value is DebeziumEnvelope => isObject(value) && 'payload' in value
 
 const parseJsonIfString = (value: unknown) => {
   if (typeof value !== 'string') {
@@ -98,9 +95,7 @@ export const decodeJsMsg = (msg: JsMsg): JetStreamEnvelope => {
 export const toReceivedMessage = (msg: JsMsg): ReceivedMessage => {
   const envelope = decodeJsMsg(msg)
   const metadata =
-    envelope.metadata && typeof envelope.metadata === 'object'
-      ? (envelope.metadata as EventMetadata)
-      : undefined
+    envelope.metadata && typeof envelope.metadata === 'object' ? (envelope.metadata as EventMetadata) : undefined
 
   return {
     body: envelope.payload,
@@ -111,8 +106,14 @@ export const toReceivedMessage = (msg: JsMsg): ReceivedMessage => {
     occurredAt: envelope.occurredAt ? new Date(envelope.occurredAt) : new Date(),
     attempts: msg.info.deliveryCount,
     receivedAt: new Date(),
-    ack: (): Effect.Effect<void> => Effect.sync((): void => { msg.ack() }),
-    nack: (): Effect.Effect<void> => Effect.sync((): void => { msg.nak() }),
+    ack: (): Effect.Effect<void> =>
+      Effect.sync((): void => {
+        msg.ack()
+      }),
+    nack: (): Effect.Effect<void> =>
+      Effect.sync((): void => {
+        msg.nak()
+      }),
     ...(metadata ? { metadata } : {}),
   }
 }
@@ -123,38 +124,65 @@ export const NatsConfig = {
   consumer: Config.string('NATS_CONSUMER').pipe(Config.withDefault('cqrs-worker-pull')),
 }
 
+// nc → JsMsg の Stream に変換する
+// DEV_ENSURE_STREAM=true のとき stream / consumer を自動作成してから開始する
+const openMessageStream = (
+  nc: NatsConnection,
+  stream: string,
+  durable: string,
+): Stream.Stream<JsMsg, UnknownException | ConfigError.ConfigError> =>
+  Stream.unwrap(
+    Effect.gen(function* () {
+      const devEnsure = yield* Config.string('DEV_ENSURE_STREAM').pipe(Config.withDefault(''))
+      if (devEnsure === 'true') {
+        yield* ensureStreamAndConsumer(nc, stream, durable, ['cqrs.events'])
+      }
+      // durable consumer は再起動後も消費位置（cursor）を記憶している
+      // Pull なので worker 側のペースでメッセージを取得できる（バックプレッシャー）
+      const messages = yield* Effect.tryPromise(async () => {
+        const consumer = await jetstream(nc).consumers.get(stream, durable)
+        return await consumer.consume()
+      })
+      return Stream.fromAsyncIterable(messages, (e) => new UnknownException(e))
+    }),
+  )
+
+// JsMsg を ReceivedMessage に変換して processMessage を実行する
+// デコード失敗など processMessage の外でエラーが起きた場合は即 nack する
+const handleMsg = (
+  msg: JsMsg,
+  processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
+): Effect.Effect<void, never> =>
+  Effect.gen(function* () {
+    const receivedMessage = yield* Effect.try(() => toReceivedMessage(msg))
+    yield* processMessage(receivedMessage)
+  }).pipe(
+    Effect.catchAll((error) =>
+      Effect.sync(() => {
+        console.warn(`worker-pull process error: ${error instanceof Error ? error.message : String(error)}`)
+        msg.nak()
+      }),
+    ),
+  )
+
 export const runConsumer = (
   processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
-): Effect.Effect<void, ConfigError.ConfigError | UnknownException, Scope.Scope> =>
+): Effect.Effect<void, ConfigError.ConfigError | UnknownException, never> =>
   Effect.gen(function* () {
     const url = yield* NatsConfig.url
     const stream = yield* NatsConfig.stream
     const durable = yield* NatsConfig.consumer
 
-    const nc: NatsConnection = yield* Effect.tryPromise((): Promise<NatsConnection> => connect({ servers: url }))
-
-    yield* Effect.addFinalizer((): Effect.Effect<void> =>
-      Effect.tryPromise((): Promise<void> => nc.drain()).pipe(Effect.ignoreLogged),
-    )
-
-    const js = nc.jetstream()
-    const consumer = yield* Effect.tryPromise(() => js.consumers.get(stream, durable))
-    const messages = yield* Effect.tryPromise(() => consumer.consume())
-
-    yield* Effect.tryPromise(() =>
-      (async () => {
-        for await (const msg of messages) {
-          try {
-            const receivedMessage = toReceivedMessage(msg)
-            await Effect.runPromise(processMessage(receivedMessage))
-          } catch (error) {
-            console.warn(
-              `worker-pull process error: ${error instanceof Error ? error.message : String(error)}`,
-            )
-            msg.nak()
-          }
-        }
-      })(),
+    // Stream.acquireRelease が接続のライフサイクル（確立→解放）を内包する
+    // scoped() が内部で適用されるため Scope が R 型に現れない
+    yield* pipe(
+      Stream.acquireRelease(
+        Effect.tryPromise(() => connect({ servers: url })),
+        (nc: NatsConnection) => Effect.tryPromise((): Promise<void> => nc.drain()).pipe(Effect.ignoreLogged),
+      ),
+      Stream.flatMap((nc) => openMessageStream(nc, stream, durable)),
+      Stream.mapEffect((msg) => handleMsg(msg, processMessage)),
+      Stream.runDrain,
     )
   })
 
@@ -165,10 +193,10 @@ export const ensureStreamAndConsumer = (
   subjects: readonly string[],
 ): Effect.Effect<void, UnknownException> =>
   Effect.gen(function* () {
-    const jsm = yield* Effect.tryPromise(() => nc.jetstreamManager())
-    yield* Effect.tryPromise(() =>
-      jsm.streams.add({ name: streamName, subjects: [...subjects] }),
-    ).pipe(Effect.ignoreLogged)
+    const jsm = yield* Effect.tryPromise(() => jetstreamManager(nc))
+    yield* Effect.tryPromise(() => jsm.streams.add({ name: streamName, subjects: [...subjects] })).pipe(
+      Effect.ignoreLogged,
+    )
     yield* Effect.tryPromise(() =>
       jsm.consumers.add(streamName, {
         durable_name: consumerName,

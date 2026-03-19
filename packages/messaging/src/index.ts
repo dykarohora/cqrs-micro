@@ -1,11 +1,12 @@
-export type { ReceivedMessage } from './received-message.js'
-export type { DlqPayload, DlqPublisher } from './dlq.js'
+export type { DlqPayload } from './dlq.js'
+export { DlqPublisher } from './dlq.js'
 export {
+  createSqlProjectionApplier,
   DEFAULT_MAX_ATTEMPTS,
-  handleMessage,
   type HandleMessageOptions,
-  UnknownProjectorError,
+  handleMessage,
   ProjectionOrderError,
   selectProjector,
-  createSqlProjectionApplier,
+  UnknownProjectorError,
 } from './message-handler.js'
+export type { ReceivedMessage } from './received-message.js'

@@ -16,7 +16,8 @@
     "@cqrs-micro/messaging": "workspace:*",
     "@effect/platform-node": "^0.104.1",
     "effect": "^3.19.17",
-    "nats": "^2.29.3"
+    "@nats-io/transport-node": "^3.3.1",
+    "@nats-io/jetstream": "^3.3.1"
   },
   "devDependencies": {
     "@effect/vitest": "^0.27.0",

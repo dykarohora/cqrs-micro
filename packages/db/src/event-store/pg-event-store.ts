@@ -39,14 +39,14 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
 
     const getCurrentVersion = (streamId: string): Effect.Effect<number, EventStoreError> =>
       pipe(
-        streamId,
-        SqlSchema.single({
-          Request: Schema.String,
-          Result: Schema.Struct({ current_version: Schema.Number }),
-          execute: (id) =>
-            sql`SELECT COALESCE(MAX(stream_version), 0) AS current_version FROM events WHERE stream_id = ${id}`,
-        }),
-        Effect.map((row) => row.current_version),
+        sql<{ readonly stream_version: number }>`
+          SELECT stream_version FROM events
+          WHERE stream_id = ${streamId}
+          ORDER BY stream_version DESC
+          LIMIT 1
+          FOR UPDATE
+        `,
+        Effect.map((rows) => rows[0]?.stream_version ?? 0),
         Effect.mapError(toEventStoreError),
       )
 
@@ -91,18 +91,11 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
           )
           .pipe(
             Effect.catchAll((e): Effect.Effect<never, ConcurrencyError | EventStoreError> => {
-              if (e._tag === 'ConcurrencyError') return Effect.fail(e)
-              if (e._tag === 'EventStoreError') return Effect.fail(e)
+              if (e._tag === 'ConcurrencyError' || e._tag === 'EventStoreError') {
+                return Effect.fail(e)
+              }
 
-              return pipe(
-                getCurrentVersion(streamId),
-                Effect.flatMap(
-                  (actualVersion): Effect.Effect<never, ConcurrencyError | EventStoreError> =>
-                    actualVersion !== expectedVersion
-                      ? Effect.fail(new ConcurrencyError({ streamId, expectedVersion, actualVersion }))
-                      : Effect.fail(toEventStoreError(e)),
-                ),
-              )
+              return Effect.fail(toEventStoreError(e))
             }),
           ),
 

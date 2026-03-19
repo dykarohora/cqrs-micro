@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import { describe, expect, it, vi } from 'vitest'
 import { decodeJsMsg, toReceivedMessage, type JetStreamEnvelope } from './nats-consumer.js'
-import type { JsMsg } from 'nats'
+import type { JsMsg } from '@nats-io/jetstream'
 
 const makeEnvelope = (overrides?: Partial<JetStreamEnvelope>): JetStreamEnvelope => ({
   eventId: 'evt-1',

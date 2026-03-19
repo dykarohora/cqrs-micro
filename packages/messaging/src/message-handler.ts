@@ -22,7 +22,7 @@ export const DEFAULT_MAX_ATTEMPTS = 10
 
 export interface HandleMessageOptions<R = never, E = never> {
   readonly applier: (message: ReceivedMessage) => Effect.Effect<void, E, R>
-  readonly dlq: DlqPublisher
+  readonly dlq: DlqPublisher['Type']
   readonly maxAttempts?: number
 }
 

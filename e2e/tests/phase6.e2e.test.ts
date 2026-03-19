@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeAll, afterAll } from 'vitest'
 import { Client as PgClient } from 'pg'
-import { JSONCodec, connect, type NatsConnection } from 'nats'
+import { connect, type NatsConnection } from '@nats-io/transport-node'
 
 const runE2E = process.env.RUN_E2E === '1'
 const describeE2E = runE2E ? describe : describe.skip
@@ -19,7 +19,8 @@ const pg = new PgClient({
 })
 
 let nc: NatsConnection
-const codec = JSONCodec<{
+
+const encodeEvent = (event: {
   eventId: string
   streamId: string
   streamVersion: number
@@ -27,7 +28,7 @@ const codec = JSONCodec<{
   occurredAt: string
   payload: unknown
   metadata?: unknown
-}>()
+}): Uint8Array => new TextEncoder().encode(JSON.stringify(event))
 
 let lastOutboxId = 0
 
@@ -72,7 +73,7 @@ const publishOutboxNewEvents = async (): Promise<void> => {
   for (const row of rows.rows) {
     nc.publish(
       natsSubject,
-      codec.encode({
+      encodeEvent({
         eventId: row.event_id,
         streamId: row.stream_id,
         streamVersion: row.stream_version,
@@ -181,8 +182,8 @@ describeE2E('Phase6 E2E', (): void => {
       occurredAt: new Date().toISOString(),
       payload,
     }
-    nc.publish(natsSubject, codec.encode(envelope))
-    nc.publish(natsSubject, codec.encode(envelope))
+    nc.publish(natsSubject, encodeEvent(envelope))
+    nc.publish(natsSubject, encodeEvent(envelope))
 
     await waitUntil(async (): Promise<boolean> => {
       const rows = await pg.query<{ count: string }>(

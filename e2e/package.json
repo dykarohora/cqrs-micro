@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "nats": "^2.29.3",
+    "@nats-io/transport-node": "^3.3.1",
+    "@nats-io/jetstream": "^3.3.1",
     "pg": "^8.16.3"
   },
   "devDependencies": {
