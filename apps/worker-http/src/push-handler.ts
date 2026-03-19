@@ -10,8 +10,6 @@ export class InvalidPushEnvelopeError extends Data.TaggedError('InvalidPushEnvel
   }
 }
 
-export class RetryableNackError extends Data.TaggedError('RetryableNackError')<{}> {}
-
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
 
@@ -82,8 +80,6 @@ export const decodePushEnvelope = (input: unknown): Effect.Effect<ReceivedMessag
       occurredAt,
       attempts: parseAttempts(message),
       receivedAt: new Date(),
-      ack: (): Effect.Effect<void> => Effect.void,
-      nack: (): Effect.Effect<never, RetryableNackError> => Effect.fail(new RetryableNackError()),
       ...(metadata ? { metadata } : {}),
     }
   })

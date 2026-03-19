@@ -1,4 +1,3 @@
-import type { Effect } from 'effect'
 import type { EventMetadata } from '@cqrs-micro/core'
 
 export interface ReceivedMessage {
@@ -11,6 +10,4 @@ export interface ReceivedMessage {
   readonly metadata?: EventMetadata
   readonly attempts: number
   readonly receivedAt: Date
-  readonly ack: () => Effect.Effect<void, never, never>
-  readonly nack: () => Effect.Effect<void, Error, never>
 }

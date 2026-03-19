@@ -3,7 +3,6 @@ import type { Projector } from '@cqrs-micro/db'
 import { SqlClient } from '@effect/sql'
 import type { SqlError } from '@effect/sql/SqlError'
 import { Data, Effect } from 'effect'
-import type { DlqPublisher } from './dlq.js'
 import type { ReceivedMessage } from './received-message.js'
 
 const toDomainEvent = (message: ReceivedMessage): DomainEvent<unknown> => ({
@@ -14,17 +13,6 @@ const toDomainEvent = (message: ReceivedMessage): DomainEvent<unknown> => ({
   metadata: message.metadata,
   occurredAt: message.occurredAt,
 })
-
-const toErrorString = (error: unknown): string =>
-  error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-
-export const DEFAULT_MAX_ATTEMPTS = 10
-
-export interface HandleMessageOptions<R = never, E = never> {
-  readonly applier: (message: ReceivedMessage) => Effect.Effect<void, E, R>
-  readonly dlq: DlqPublisher['Type']
-  readonly maxAttempts?: number
-}
 
 export class UnknownProjectorError extends Data.TaggedError('UnknownProjectorError')<{
   readonly eventType: string
@@ -108,28 +96,3 @@ export const createSqlProjectionApplier =
         }),
       )
     })
-
-export const handleMessage = <R, E>(
-  options: HandleMessageOptions<R, E>,
-  message: ReceivedMessage,
-): Effect.Effect<void, E | Error, R> => {
-  const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
-
-  return options.applier(message).pipe(
-    Effect.flatMap(() => message.ack()),
-    Effect.catchAll((error: E) => {
-      if (message.attempts >= maxAttempts) {
-        const event = toDomainEvent(message)
-        return options.dlq
-          .publish({
-            event: { ...event, streamVersion: message.streamVersion },
-            error: toErrorString(error),
-            attempts: message.attempts,
-            receivedAt: message.receivedAt.toISOString(),
-          })
-          .pipe(Effect.flatMap(() => message.ack()))
-      }
-      return message.nack()
-    }),
-  )
-}

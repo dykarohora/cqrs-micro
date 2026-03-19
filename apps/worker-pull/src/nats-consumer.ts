@@ -4,6 +4,7 @@ import { AckPolicy, type JsMsg, jetstream, jetstreamManager } from '@nats-io/jet
 import { connect, type NatsConnection } from '@nats-io/transport-node'
 import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
+import { DlqPublisher } from './nats-dlq.js'
 
 export type JetStreamEnvelope = {
   readonly eventId: string
@@ -106,14 +107,6 @@ export const toReceivedMessage = (msg: JsMsg): ReceivedMessage => {
     occurredAt: envelope.occurredAt ? new Date(envelope.occurredAt) : new Date(),
     attempts: msg.info.deliveryCount,
     receivedAt: new Date(),
-    ack: (): Effect.Effect<void> =>
-      Effect.sync((): void => {
-        msg.ack()
-      }),
-    nack: (): Effect.Effect<void> =>
-      Effect.sync((): void => {
-        msg.nak()
-      }),
     ...(metadata ? { metadata } : {}),
   }
 }
@@ -147,19 +140,50 @@ const openMessageStream = (
     }),
   )
 
+const DEFAULT_MAX_ATTEMPTS = 10
+
+const toErrorString = (error: unknown): string =>
+  error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+
 // JsMsg を ReceivedMessage に変換して processMessage を実行する
+// 成功なら ack、失敗でリトライ上限なら DLQ → ack、それ以外は nack
 // デコード失敗など processMessage の外でエラーが起きた場合は即 nack する
 const handleMsg = (
   msg: JsMsg,
   processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
+  dlq: DlqPublisher['Type'],
+  maxAttempts: number,
 ): Effect.Effect<void, never> =>
   Effect.gen(function* () {
     const receivedMessage = yield* Effect.try(() => toReceivedMessage(msg))
-    yield* processMessage(receivedMessage)
+    yield* processMessage(receivedMessage).pipe(
+      Effect.flatMap(() => Effect.sync(() => { msg.ack() })),
+      Effect.catchAll((error) => {
+        if (receivedMessage.attempts >= maxAttempts) {
+          return dlq
+            .publish({
+              event: {
+                eventId: receivedMessage.eventId,
+                eventType: receivedMessage.eventType,
+                streamId: receivedMessage.streamId,
+                payload: receivedMessage.body,
+                metadata: receivedMessage.metadata,
+                occurredAt: receivedMessage.occurredAt,
+                streamVersion: receivedMessage.streamVersion,
+              },
+              error: toErrorString(error),
+              attempts: receivedMessage.attempts,
+              receivedAt: receivedMessage.receivedAt.toISOString(),
+            })
+            .pipe(Effect.flatMap(() => Effect.sync(() => { msg.ack() })))
+        }
+        return Effect.sync(() => { msg.nak() })
+      }),
+    )
   }).pipe(
     Effect.catchAll((error) =>
       Effect.sync(() => {
-        console.warn(`worker-pull process error: ${error instanceof Error ? error.message : String(error)}`)
+        console.warn(`worker-pull process error: ${toErrorString(error)}`)
         msg.nak()
       }),
     ),
@@ -167,8 +191,10 @@ const handleMsg = (
 
 export const runConsumer = (
   processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
-): Effect.Effect<void, ConfigError.ConfigError | UnknownException, never> =>
+): Effect.Effect<void, ConfigError.ConfigError | UnknownException, DlqPublisher> =>
   Effect.gen(function* () {
+    const maxAttempts = yield* Config.number('MAX_ATTEMPTS').pipe(Config.withDefault(DEFAULT_MAX_ATTEMPTS))
+    const dlq = yield* DlqPublisher
     const url = yield* NatsConfig.url
     const stream = yield* NatsConfig.stream
     const durable = yield* NatsConfig.consumer
@@ -181,7 +207,7 @@ export const runConsumer = (
         (nc: NatsConnection) => Effect.tryPromise((): Promise<void> => nc.drain()).pipe(Effect.ignoreLogged),
       ),
       Stream.flatMap((nc) => openMessageStream(nc, stream, durable)),
-      Stream.mapEffect((msg) => handleMsg(msg, processMessage)),
+      Stream.mapEffect((msg) => handleMsg(msg, processMessage, dlq, maxAttempts)),
       Stream.runDrain,
     )
   })

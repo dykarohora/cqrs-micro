@@ -1,4 +1,3 @@
-import { Effect } from 'effect'
 import { describe, expect, it, vi } from 'vitest'
 import { decodeJsMsg, toReceivedMessage, type JetStreamEnvelope } from './nats-consumer.js'
 import type { JsMsg } from '@nats-io/jetstream'
@@ -134,24 +133,6 @@ describe('toReceivedMessage', () => {
 
     expect(received.occurredAt.getTime()).toBeGreaterThanOrEqual(before.getTime())
     expect(received.occurredAt.getTime()).toBeLessThanOrEqual(after.getTime())
-  })
-
-  it('ack() は msg.ack() を呼び出す', () => {
-    const envelope = makeEnvelope()
-    const msg = makeMockJsMsg(envelope)
-
-    const received = toReceivedMessage(msg)
-    Effect.runSync(received.ack())
-    expect(msg.ack).toHaveBeenCalledOnce()
-  })
-
-  it('nack() は msg.nak() を呼び出す', () => {
-    const envelope = makeEnvelope()
-    const msg = makeMockJsMsg(envelope)
-
-    const received = toReceivedMessage(msg)
-    Effect.runSync(received.nack())
-    expect(msg.nak).toHaveBeenCalledOnce()
   })
 
   it('receivedAt は現在時刻が設定される', () => {

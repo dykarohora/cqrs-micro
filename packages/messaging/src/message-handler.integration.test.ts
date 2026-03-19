@@ -1,10 +1,10 @@
 import { SqlClient } from '@effect/sql'
 import type { Projector } from '@cqrs-micro/db'
 import { PgClientLive } from '@cqrs-micro/db'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { DomainEvent } from '@cqrs-micro/core'
-import { createSqlProjectionApplier, handleMessage } from './message-handler.js'
+import { createSqlProjectionApplier, ProjectionOrderError } from './message-handler.js'
 import type { ReceivedMessage } from './received-message.js'
 
 const runDbTests = process.env.RUN_DB_TESTS === '1'
@@ -34,8 +34,6 @@ const makeMessage = (overrides?: Partial<ReceivedMessage>): ReceivedMessage => (
   occurredAt: new Date('2026-02-14T00:00:00.000Z'),
   attempts: 1,
   receivedAt: new Date('2026-02-14T00:00:01.000Z'),
-  ack: () => Effect.void,
-  nack: () => Effect.void,
   ...overrides,
 })
 
@@ -81,34 +79,11 @@ describeDb('message-handler integration', () => {
   })
 
   it('同一イベントの重複配信を冪等に処理する', async (): Promise<void> => {
-    let acked = 0
-    let nacked = 0
-    let dlqCount = 0
     const applier = createSqlProjectionApplier([makeProjector()])
+    const message = makeMessage()
 
-    const message = makeMessage({
-      ack: () => Effect.sync(() => void (acked += 1)),
-      nack: () => Effect.sync(() => void (nacked += 1)),
-    })
-
-    await runWithClient(
-      handleMessage(
-        {
-          applier,
-          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
-        },
-        message,
-      ),
-    )
-    await runWithClient(
-      handleMessage(
-        {
-          applier,
-          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
-        },
-        message,
-      ),
-    )
+    await runWithClient(applier(message))
+    await runWithClient(applier(message))
 
     const count = await runWithClient(
       Effect.gen(function* () {
@@ -121,61 +96,20 @@ describeDb('message-handler integration', () => {
     )
 
     expect(count).toBe(1)
-    expect(acked).toBe(2)
-    expect(nacked).toBe(0)
-    expect(dlqCount).toBe(0)
   })
 
-  it('順序不整合は nacked され、閾値超過でDLQに送る', async (): Promise<void> => {
-    let acked = 0
-    let nacked = 0
-    let dlqCount = 0
+  it('順序不整合は ProjectionOrderError で失敗する', async (): Promise<void> => {
     const applier = createSqlProjectionApplier([makeProjector()])
 
     const outOfOrder = makeMessage({
       eventId: 'evt-2',
       streamVersion: 2,
-      attempts: 1,
-      ack: () => Effect.sync(() => void (acked += 1)),
-      nack: () => Effect.sync(() => void (nacked += 1)),
     })
 
-    await runWithClient(
-      handleMessage(
-        {
-          applier,
-          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
-          maxAttempts: 10,
-        },
-        outOfOrder,
-      ),
+    const error = await Effect.runPromise(
+      Effect.flip(Effect.provide(applier(outOfOrder), PgClientLive)),
     )
 
-    expect(acked).toBe(0)
-    expect(nacked).toBe(1)
-    expect(dlqCount).toBe(0)
-
-    const finalAttempt = makeMessage({
-      eventId: 'evt-3',
-      streamVersion: 2,
-      attempts: 10,
-      ack: () => Effect.sync(() => void (acked += 1)),
-      nack: () => Effect.sync(() => void (nacked += 1)),
-    })
-
-    await runWithClient(
-      handleMessage(
-        {
-          applier,
-          dlq: { publish: () => Effect.sync(() => void (dlqCount += 1)) },
-          maxAttempts: 10,
-        },
-        finalAttempt,
-      ),
-    )
-
-    expect(acked).toBe(1)
-    expect(nacked).toBe(1)
-    expect(dlqCount).toBe(1)
+    expect(error).toBeInstanceOf(ProjectionOrderError)
   })
 })

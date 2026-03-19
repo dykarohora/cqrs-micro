@@ -1,7 +1,19 @@
-import { DlqPublisher } from '@cqrs-micro/messaging'
+import type { DomainEvent } from '@cqrs-micro/core'
 import { connect } from '@nats-io/transport-node'
-import { type ConfigError, Effect, Layer } from 'effect'
+import { Context, Effect, Layer } from 'effect'
 import { NatsConfig } from './nats-consumer.js'
+
+export interface DlqPayload {
+  readonly event: DomainEvent<unknown> & { readonly streamVersion: number }
+  readonly error: string
+  readonly attempts: number
+  readonly receivedAt: string
+}
+
+export class DlqPublisher extends Context.Tag('worker-pull/DlqPublisher')<
+  DlqPublisher,
+  { readonly publish: (payload: DlqPayload) => Effect.Effect<void> }
+>() {}
 
 export const NatsDlqLive = Layer.scoped(
   DlqPublisher,

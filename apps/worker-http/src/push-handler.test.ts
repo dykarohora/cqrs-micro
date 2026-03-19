@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
-import { decodePushEnvelope, InvalidPushEnvelopeError, RetryableNackError } from './push-handler.js'
+import { decodePushEnvelope, InvalidPushEnvelopeError } from './push-handler.js'
 
 const encode = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64')
 
@@ -60,19 +60,6 @@ describe('decodePushEnvelope', () => {
     }
     const error = Effect.runSync(Effect.flip(decodePushEnvelope(envelope)))
     expect(error._tag).toBe('InvalidPushEnvelopeError')
-  })
-
-  it('ack() は Effect.void を返す', () => {
-    const message = Effect.runSync(decodePushEnvelope(makeValidEnvelope()))
-    const result = Effect.runSync(message.ack())
-    expect(result).toBeUndefined()
-  })
-
-  it('nack() は RetryableNackError で失敗する', () => {
-    const message = Effect.runSync(decodePushEnvelope(makeValidEnvelope()))
-    const error = Effect.runSync(Effect.flip(message.nack()))
-    expect(error).toBeInstanceOf(RetryableNackError)
-    expect((error as RetryableNackError)._tag).toBe('RetryableNackError')
   })
 
   it('metadata が反映される', () => {

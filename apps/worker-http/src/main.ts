@@ -8,12 +8,16 @@ import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
 import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
 import { NodeRuntime } from '@effect/platform-node'
 import { PgClientLive, orderProjector, invoiceProjector, inventoryProjector } from '@cqrs-micro/db'
-import { createSqlProjectionApplier, handleMessage } from '@cqrs-micro/messaging'
+import { createSqlProjectionApplier } from '@cqrs-micro/messaging'
 import { decodePushEnvelope } from './push-handler.js'
-import { consoleDlq } from './console-dlq.js'
 
 const projectors = [orderProjector, invoiceProjector, inventoryProjector] as const
 const applier = createSqlProjectionApplier(projectors)
+
+const MAX_ATTEMPTS = 10
+
+const toErrorString = (error: unknown): string =>
+  error instanceof Error ? `${error.name}: ${error.message}` : String(error)
 
 const hasTag = (error: unknown, tag: string): boolean =>
   typeof error === 'object' && error !== null && '_tag' in error && (error as { _tag: string })._tag === tag
@@ -26,17 +30,20 @@ const routes = HttpRouter.empty.pipe(
       const body = yield* req.json
       const message = yield* decodePushEnvelope(body)
 
-      yield* handleMessage({ applier, dlq: consoleDlq, maxAttempts: 10 }, message)
-
-      return yield* HttpServerResponse.json({ ok: true }, { status: 200 })
+      return yield* applier(message).pipe(
+        Effect.provide(PgClientLive),
+        Effect.flatMap(() => HttpServerResponse.json({ ok: true }, { status: 200 })),
+        Effect.catchAll((error) =>
+          message.attempts >= MAX_ATTEMPTS
+            ? HttpServerResponse.json({ ok: true }, { status: 200 })
+            : HttpServerResponse.json({ error: toErrorString(error) }, { status: 500 }),
+        ),
+      )
     }).pipe(
       Effect.catchAll((error: unknown) => {
         if (hasTag(error, 'InvalidPushEnvelopeError')) {
           const e = error as { reason: string }
           return HttpServerResponse.json({ ignored: true, reason: e.reason }, { status: 200 })
-        }
-        if (hasTag(error, 'RetryableNackError')) {
-          return HttpServerResponse.json({ error: 'retry' }, { status: 503 })
         }
         return HttpServerResponse.json(
           { error: error instanceof Error ? error.message : String(error) },
