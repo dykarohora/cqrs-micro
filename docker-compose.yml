@@ -59,6 +59,19 @@ services:
       postgres:
         condition: service_healthy
 
+  nats-init:
+    image: natsio/nats-box:latest
+    container_name: cqrs-micro-nats-init
+    restart: "no"
+    depends_on:
+      nats:
+        condition: service_healthy
+    command: >
+      sh -c "
+        nats stream add CQRS_EVENTS --subjects 'cqrs.events' --storage file --server nats://nats:4222 --defaults 2>/dev/null || true &&
+        nats consumer add CQRS_EVENTS cqrs-worker-pull --pull --ack explicit --filter 'cqrs.events' --server nats://nats:4222 --defaults 2>/dev/null || true
+      "
+
   worker-pull:
     build:
       context: .
@@ -73,16 +86,13 @@ services:
       PG_PASSWORD: postgres
       NATS_URL: nats://nats:4222
       NATS_STREAM: CQRS_EVENTS
-      NATS_SUBJECT: cqrs.events
       NATS_CONSUMER: cqrs-worker-pull
-      MESSAGING_BACKEND: nats
       MAX_ATTEMPTS: 10
-      DEV_ENSURE_STREAM: "true"
     depends_on:
       postgres:
         condition: service_healthy
-      nats:
-        condition: service_healthy
+      nats-init:
+        condition: service_completed_successfully
 
   debezium:
     image: quay.io/debezium/server:2.7

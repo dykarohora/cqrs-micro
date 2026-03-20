@@ -1,6 +1,6 @@
 import type { EventMetadata } from '@cqrs-micro/core'
 import type { ReceivedMessage } from '@cqrs-micro/read-model'
-import { AckPolicy, type JsMsg, jetstream, jetstreamManager } from '@nats-io/jetstream'
+import { type JsMsg, jetstream } from '@nats-io/jetstream'
 import { connect, type NatsConnection } from '@nats-io/transport-node'
 import { Config, type ConfigError, Effect, pipe, Schema, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
@@ -109,27 +109,19 @@ export const NatsConfig = {
 }
 
 // nc → JsMsg の Stream に変換する
-// DEV_ENSURE_STREAM=true のとき stream / consumer を自動作成してから開始する
+// durable consumer は再起動後も消費位置（cursor）を記憶している
+// Pull なので worker 側のペースでメッセージを取得できる（バックプレッシャー）
 const openMessageStream = (
   nc: NatsConnection,
   stream: string,
   durable: string,
-): Stream.Stream<JsMsg, UnknownException | ConfigError.ConfigError> =>
-  Stream.unwrap(
-    Effect.gen(function* () {
-      const devEnsure = yield* Config.string('DEV_ENSURE_STREAM').pipe(Config.withDefault(''))
-      if (devEnsure === 'true') {
-        yield* ensureStreamAndConsumer(nc, stream, durable, ['cqrs.events'])
-      }
-      // durable consumer は再起動後も消費位置（cursor）を記憶している
-      // Pull なので worker 側のペースでメッセージを取得できる（バックプレッシャー）
-      const messages = yield* Effect.tryPromise(async () => {
-        const consumer = await jetstream(nc).consumers.get(stream, durable)
-        return await consumer.consume()
-      })
-      return Stream.fromAsyncIterable(messages, (e) => new UnknownException(e))
+): Stream.Stream<JsMsg, UnknownException> =>
+  Stream.fromEffect(
+    Effect.tryPromise(async () => {
+      const consumer = await jetstream(nc).consumers.get(stream, durable)
+      return await consumer.consume()
     }),
-  )
+  ).pipe(Stream.flatMap((messages) => Stream.fromAsyncIterable(messages, (e) => new UnknownException(e))))
 
 const DEFAULT_MAX_ATTEMPTS = 10
 
@@ -203,22 +195,3 @@ export const runConsumer = (
     )
   })
 
-export const ensureStreamAndConsumer = (
-  nc: NatsConnection,
-  streamName: string,
-  consumerName: string,
-  subjects: readonly string[],
-): Effect.Effect<void, UnknownException> =>
-  Effect.gen(function* () {
-    const jsm = yield* Effect.tryPromise(() => jetstreamManager(nc))
-    yield* Effect.tryPromise(() => jsm.streams.add({ name: streamName, subjects: [...subjects] })).pipe(
-      Effect.ignoreLogged,
-    )
-    yield* Effect.tryPromise(() =>
-      jsm.consumers.add(streamName, {
-        durable_name: consumerName,
-        ack_policy: AckPolicy.Explicit,
-        filter_subject: subjects[0],
-      }),
-    ).pipe(Effect.ignoreLogged)
-  })
