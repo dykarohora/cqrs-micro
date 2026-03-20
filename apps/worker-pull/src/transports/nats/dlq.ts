@@ -1,7 +1,7 @@
 import type { DomainEvent } from '@cqrs-micro/core'
 import { connect } from '@nats-io/transport-node'
 import { Context, Effect, Layer } from 'effect'
-import { NatsConfig } from './nats-consumer.js'
+import { NatsConfig } from './consumer.js'
 
 export interface DlqPayload {
   readonly event: DomainEvent<unknown> & { readonly streamVersion: number }

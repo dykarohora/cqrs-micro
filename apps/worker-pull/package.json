@@ -15,9 +15,10 @@
     "@cqrs-micro/db": "workspace:*",
     "@cqrs-micro/messaging": "workspace:*",
     "@effect/platform-node": "^0.104.1",
-    "effect": "^3.19.17",
+    "@google-cloud/pubsub": "^5.3.0",
+    "@nats-io/jetstream": "^3.3.1",
     "@nats-io/transport-node": "^3.3.1",
-    "@nats-io/jetstream": "^3.3.1"
+    "effect": "^3.19.17"
   },
   "devDependencies": {
     "@effect/vitest": "^0.27.0",

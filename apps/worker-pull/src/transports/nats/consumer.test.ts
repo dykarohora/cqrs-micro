@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { decodeJsMsg, toReceivedMessage, type JetStreamEnvelope } from './nats-consumer.js'
+import { decodeJsMsg, toReceivedMessage, type JetStreamEnvelope } from './consumer.js'
 import type { JsMsg } from '@nats-io/jetstream'
 
 const makeEnvelope = (overrides?: Partial<JetStreamEnvelope>): JetStreamEnvelope => ({

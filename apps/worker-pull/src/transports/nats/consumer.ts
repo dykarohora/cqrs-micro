@@ -4,7 +4,7 @@ import { AckPolicy, type JsMsg, jetstream, jetstreamManager } from '@nats-io/jet
 import { connect, type NatsConnection } from '@nats-io/transport-node'
 import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
-import { DlqPublisher } from './nats-dlq.js'
+import { DlqPublisher } from './dlq.js'
 
 export type JetStreamEnvelope = {
   readonly eventId: string
