@@ -78,6 +78,7 @@ services:
       dockerfile: docker/Dockerfile.worker-pull
     image: cqrs-micro-worker-pull:latest
     container_name: cqrs-micro-worker-pull
+    restart: on-failure
     environment:
       PG_HOST: postgres
       PG_PORT: 5432
