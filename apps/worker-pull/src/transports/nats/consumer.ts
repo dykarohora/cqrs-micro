@@ -182,10 +182,10 @@ const handleMsg = (
 
 export const runConsumer = (
   processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
-): Effect.Effect<void, ConfigError.ConfigError | UnknownException, DlqPublisher> =>
+  dlq: DlqPublisher['Type'],
+): Effect.Effect<void, ConfigError.ConfigError | UnknownException> =>
   Effect.gen(function* () {
     const maxAttempts = yield* Config.number('MAX_ATTEMPTS').pipe(Config.withDefault(DEFAULT_MAX_ATTEMPTS))
-    const dlq = yield* DlqPublisher
     const url = yield* NatsConfig.url
     const stream = yield* NatsConfig.stream
     const durable = yield* NatsConfig.consumer

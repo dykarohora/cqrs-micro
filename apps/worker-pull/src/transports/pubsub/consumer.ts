@@ -2,7 +2,6 @@ import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { PubSub, type Message } from '@google-cloud/pubsub'
 import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
-import type { DlqPublisher } from '../nats/dlq.js'
 
 export const PubSubConfig = {
   projectId: Config.string('PUBSUB_PROJECT_ID'),
@@ -108,7 +107,7 @@ const handleMsg = (
 
 export const runPubSubConsumer = (
   processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
-): Effect.Effect<void, ConfigError.ConfigError | UnknownException, DlqPublisher> =>
+): Effect.Effect<void, ConfigError.ConfigError | UnknownException> =>
   Effect.gen(function* () {
     const maxAttempts = yield* Config.number('MAX_ATTEMPTS').pipe(Config.withDefault(DEFAULT_MAX_ATTEMPTS))
     const projectId = yield* PubSubConfig.projectId

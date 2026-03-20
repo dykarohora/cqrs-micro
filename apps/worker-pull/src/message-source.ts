@@ -7,6 +7,6 @@ export class MessageSourceService extends Context.Tag('worker-pull/MessageSource
   {
     readonly run: (
       processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
-    ) => Effect.Effect<void, unknown, DlqPublisher>
+    ) => Effect.Effect<void, unknown>
   }
 >() {}
