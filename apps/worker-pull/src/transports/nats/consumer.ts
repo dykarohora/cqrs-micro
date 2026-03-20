@@ -2,57 +2,48 @@ import type { EventMetadata } from '@cqrs-micro/core'
 import type { ReceivedMessage } from '@cqrs-micro/messaging'
 import { AckPolicy, type JsMsg, jetstream, jetstreamManager } from '@nats-io/jetstream'
 import { connect, type NatsConnection } from '@nats-io/transport-node'
-import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
+import { Config, type ConfigError, Effect, pipe, Schema, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
 import { DlqPublisher } from './dlq.js'
 
-export type JetStreamEnvelope = {
-  readonly eventId: string
-  readonly streamId: string
-  readonly streamVersion: number
-  readonly eventType: string
-  readonly occurredAt?: string
-  readonly payload: unknown
-  readonly metadata?: Record<string, unknown>
-}
+const JetStreamEnvelopeSchema = Schema.Struct({
+  eventId: Schema.String,
+  streamId: Schema.String,
+  streamVersion: Schema.Number,
+  eventType: Schema.String,
+  occurredAt: Schema.optional(Schema.String),
+  payload: Schema.Unknown,
+  metadata: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
+})
 
-type EventRecord = {
-  readonly event_id: string
-  readonly stream_id: string
-  readonly stream_version: number
-  readonly event_type: string
-  readonly occurred_at?: string
-  readonly payload: unknown
-  readonly metadata?: Record<string, unknown> | string
-}
+export type JetStreamEnvelope = Schema.Schema.Type<typeof JetStreamEnvelopeSchema>
 
-type DebeziumEnvelope = {
-  readonly payload: unknown
-}
+const EventRecordSchema = Schema.Struct({
+  event_id: Schema.String,
+  stream_id: Schema.String,
+  stream_version: Schema.Number,
+  event_type: Schema.String,
+  occurred_at: Schema.optional(Schema.String),
+  payload: Schema.Unknown,
+  metadata: Schema.optional(Schema.Union(
+    Schema.Record({ key: Schema.String, value: Schema.Unknown }),
+    Schema.String,
+  )),
+})
+
+type EventRecord = Schema.Schema.Type<typeof EventRecordSchema>
+
+// Debezium の ExtractNewRecordState transform 後の形式
+// payload フィールドが EventRecord であることをスキーマで保証する
+const DebeziumEnvelopeSchema = Schema.Struct({
+  payload: EventRecordSchema,
+})
+
+const isJetStreamEnvelope = Schema.is(JetStreamEnvelopeSchema)
+const isEventRecord = Schema.is(EventRecordSchema)
+const isDebeziumEnvelope = Schema.is(DebeziumEnvelopeSchema)
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
-
-const hasString = (obj: Record<string, unknown>, key: string): boolean => key in obj && typeof obj[key] === 'string'
-
-const hasNumber = (obj: Record<string, unknown>, key: string): boolean => key in obj && typeof obj[key] === 'number'
-
-const isJetStreamEnvelope = (value: unknown): value is JetStreamEnvelope =>
-  isObject(value) &&
-  hasString(value, 'eventId') &&
-  hasString(value, 'streamId') &&
-  hasNumber(value, 'streamVersion') &&
-  hasString(value, 'eventType') &&
-  'payload' in value
-
-const isEventRecord = (value: unknown): value is EventRecord =>
-  isObject(value) &&
-  hasString(value, 'event_id') &&
-  hasString(value, 'stream_id') &&
-  hasNumber(value, 'stream_version') &&
-  hasString(value, 'event_type') &&
-  'payload' in value
-
-const isDebeziumEnvelope = (value: unknown): value is DebeziumEnvelope => isObject(value) && 'payload' in value
 
 const parseJsonIfString = (value: unknown) => {
   if (typeof value !== 'string') {
@@ -86,7 +77,7 @@ export const decodeJsMsg = (msg: JsMsg): JetStreamEnvelope => {
   if (isEventRecord(parsed)) {
     return eventRecordToEnvelope(parsed)
   }
-  if (isDebeziumEnvelope(parsed) && isEventRecord(parsed.payload)) {
+  if (isDebeziumEnvelope(parsed)) {
     return eventRecordToEnvelope(parsed.payload)
   }
 
