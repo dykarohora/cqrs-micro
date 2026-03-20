@@ -1,5 +1,5 @@
-import { Effect } from 'effect'
 import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
+import { Effect } from 'effect'
 
 const errorTag = (e: unknown): string | undefined =>
   typeof e === 'object' && e !== null && '_tag' in e ? (e as { _tag: string })._tag : undefined
@@ -47,10 +47,7 @@ export const toHttpResponse = (error: unknown): HttpServerResponse.HttpServerRes
     )
   }
   if (tag === 'PreconditionFailedError') {
-    return HttpServerResponse.unsafeJson(
-      { error: 'Version mismatch' },
-      { status: 409 },
-    )
+    return HttpServerResponse.unsafeJson({ error: 'Version mismatch' }, { status: 409 })
   }
   if (tag && businessRuleErrors.has(tag)) {
     return HttpServerResponse.unsafeJson({ error: tag, details: errorMessage(error) }, { status: 400 })

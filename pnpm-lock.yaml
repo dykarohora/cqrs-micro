@@ -10,15 +10,15 @@ importers:
 
   apps/api:
     dependencies:
+      '@cqrs-micro/command-model':
+        specifier: workspace:*
+        version: link:../../packages/command-model
       '@cqrs-micro/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@cqrs-micro/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@cqrs-micro/db':
-        specifier: workspace:*
-        version: link:../../packages/db
       '@effect/platform':
         specifier: ^0.94.4
         version: 0.94.5(effect@3.19.17)
@@ -59,12 +59,9 @@ importers:
       '@cqrs-micro/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@cqrs-micro/db':
+      '@cqrs-micro/read-model':
         specifier: workspace:*
-        version: link:../../packages/db
-      '@cqrs-micro/messaging':
-        specifier: workspace:*
-        version: link:../../packages/messaging
+        version: link:../../packages/read-model
       '@effect/platform':
         specifier: ^0.94.4
         version: 0.94.5(effect@3.19.17)
@@ -99,12 +96,9 @@ importers:
       '@cqrs-micro/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@cqrs-micro/db':
+      '@cqrs-micro/read-model':
         specifier: workspace:*
-        version: link:../../packages/db
-      '@cqrs-micro/messaging':
-        specifier: workspace:*
-        version: link:../../packages/messaging
+        version: link:../../packages/read-model
       '@effect/platform-node':
         specifier: ^0.104.1
         version: 0.104.1(@effect/cluster@0.56.4(@effect/platform@0.94.5(effect@3.19.17))(@effect/rpc@0.73.1(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/workflow@0.16.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(@effect/rpc@0.73.1(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(@effect/rpc@0.73.1(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(effect@3.19.17)
@@ -158,6 +152,40 @@ importers:
       '@types/pg':
         specifier: ^8.15.5
         version: 8.16.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.4(@types/node@25.2.3)(tsx@4.21.0)
+
+  packages/command-model:
+    dependencies:
+      '@cqrs-micro/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effect/experimental':
+        specifier: ^0.58.0
+        version: 0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17)
+      '@effect/platform':
+        specifier: ^0.94.4
+        version: 0.94.5(effect@3.19.17)
+      '@effect/sql':
+        specifier: ^0.49.0
+        version: 0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17)
+      '@effect/sql-pg':
+        specifier: ^0.50.3
+        version: 0.50.3(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(effect@3.19.17)
+      effect:
+        specifier: ^3.19.17
+        version: 3.19.17
+    devDependencies:
+      '@effect/vitest':
+        specifier: ^0.27.0
+        version: 0.27.0(effect@3.19.17)(vitest@3.2.4(@types/node@25.2.3)(tsx@4.21.0))
+      '@types/node':
+        specifier: ^25.1.0
+        version: 25.2.3
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -251,6 +279,34 @@ importers:
       '@effect/sql':
         specifier: ^0.49.0
         version: 0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17)
+      effect:
+        specifier: ^3.19.17
+        version: 3.19.17
+    devDependencies:
+      '@effect/vitest':
+        specifier: ^0.27.0
+        version: 0.27.0(effect@3.19.17)(vitest@3.2.4(@types/node@25.2.3)(tsx@4.21.0))
+      '@types/node':
+        specifier: ^25.1.0
+        version: 25.2.3
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.4(@types/node@25.2.3)(tsx@4.21.0)
+
+  packages/read-model:
+    dependencies:
+      '@cqrs-micro/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effect/sql':
+        specifier: ^0.49.0
+        version: 0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17)
+      '@effect/sql-pg':
+        specifier: ^0.50.3
+        version: 0.50.3(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(@effect/platform@0.94.5(effect@3.19.17))(effect@3.19.17))(effect@3.19.17)
       effect:
         specifier: ^3.19.17
         version: 3.19.17

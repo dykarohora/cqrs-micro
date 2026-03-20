@@ -1,5 +1,5 @@
 {
-  "name": "@cqrs-micro/db",
+  "name": "@cqrs-micro/command-model",
   "private": true,
   "type": "module",
   "exports": {
@@ -7,7 +7,7 @@
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
-    "test:integration": "RUN_DB_TESTS=1 vitest run src/event-store/pg-event-store.integration.test.ts",
+    "test:integration": "RUN_DB_TESTS=1 vitest run src/pg/pg-event-store.integration.test.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },

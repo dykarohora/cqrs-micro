@@ -1,10 +1,10 @@
 import type { DomainEvent } from '@cqrs-micro/core'
 import { SqlClient } from '@effect/sql'
 import { layer } from '@effect/vitest'
-import { Effect, Exit, Layer } from 'effect'
+import { Effect, Layer } from 'effect'
 import { beforeAll, beforeEach, describe, expect } from 'vitest'
-import { PgClientLive } from '../client.js'
-import { EventStore } from './event-store.js'
+import { EventStore } from '../event-store.js'
+import { PgClientLive } from './client.js'
 import { PgEventStoreLive } from './pg-event-store.js'
 
 const runDbTests = process.env.RUN_DB_TESTS === '1'

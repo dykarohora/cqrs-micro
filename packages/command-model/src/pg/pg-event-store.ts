@@ -3,8 +3,8 @@ import { ConcurrencyError, EventMetadata } from '@cqrs-micro/core'
 import { SqlClient, SqlSchema } from '@effect/sql'
 import * as PgClient from '@effect/sql-pg/PgClient'
 import { Effect, Layer, pipe, Schema } from 'effect'
-import { EventStore } from './event-store.js'
-import { EventStoreError } from './event-store-error.js'
+import { EventStore } from '../event-store.js'
+import { EventStoreError } from '../event-store-error.js'
 
 const EventRowSchema = Schema.Struct({
   event_id: Schema.String,
