@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
-import { decodeJsMsg, toReceivedMessage, type JetStreamEnvelope } from './consumer.js'
 import type { JsMsg } from '@nats-io/jetstream'
+import { Effect } from 'effect'
+import { describe, expect, it, vi } from 'vitest'
+import { UnsupportedMessageFormatError } from '../unsupported-message-format-error.js'
+import { decodeJsMsg, toReceivedMessage, type JetStreamEnvelope } from './consumer.js'
 
 const makeEnvelope = (overrides?: Partial<JetStreamEnvelope>): JetStreamEnvelope => ({
   eventId: 'evt-1',
@@ -33,12 +35,18 @@ const makeMockJsMsg = (envelope: object, overrides = {}): JsMsg =>
     ...overrides,
   }) as unknown as JsMsg
 
+const run = <A>(effect: Effect.Effect<A, UnsupportedMessageFormatError>): Promise<A> =>
+  Effect.runPromise(effect)
+
+const runFail = <A>(effect: Effect.Effect<A, UnsupportedMessageFormatError>): Promise<UnsupportedMessageFormatError> =>
+  Effect.runPromise(Effect.flip(effect))
+
 describe('decodeJsMsg', () => {
-  it('JsMsg の data を JetStreamEnvelope にデコードできる', () => {
+  it('JsMsg の data を JetStreamEnvelope にデコードできる', async () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
-    const decoded = decodeJsMsg(msg)
+    const decoded = await run(decodeJsMsg(msg))
     expect(decoded.eventId).toBe('evt-1')
     expect(decoded.streamId).toBe('Order-o-1')
     expect(decoded.streamVersion).toBe(1)
@@ -46,16 +54,25 @@ describe('decodeJsMsg', () => {
     expect(decoded.payload).toEqual({ orderId: 'o-1' })
   })
 
-  it('不正な JSON はエラーをスローする', () => {
+  it('不正な JSON は UnsupportedMessageFormatError になる', async () => {
     const msg = {
       data: new TextEncoder().encode('not-json'),
       info: { deliveryCount: 1 },
     } as unknown as JsMsg
 
-    expect(() => decodeJsMsg(msg)).toThrow()
+    const error = await runFail(decodeJsMsg(msg))
+    expect(error).toBeInstanceOf(UnsupportedMessageFormatError)
+    expect(error.reason).toMatch(/JSON parse failed/)
   })
 
-  it('Debezium の schema/payload 形式をデコードできる', () => {
+  it('サポート外の形式は UnsupportedMessageFormatError になる', async () => {
+    const msg = makeMockJsMsg({ unknown: 'format' })
+
+    const error = await runFail(decodeJsMsg(msg))
+    expect(error).toBeInstanceOf(UnsupportedMessageFormatError)
+  })
+
+  it('Debezium の schema/payload 形式をデコードできる', async () => {
     const debeziumMsg = {
       schema: { type: 'struct' },
       payload: {
@@ -71,7 +88,7 @@ describe('decodeJsMsg', () => {
     }
     const msg = makeMockJsMsg(debeziumMsg)
 
-    const decoded = decodeJsMsg(msg)
+    const decoded = await run(decodeJsMsg(msg))
     expect(decoded.eventId).toBe('evt-2')
     expect(decoded.streamId).toBe('Inventory-w-1-sku-apple')
     expect(decoded.streamVersion).toBe(2)
@@ -82,11 +99,11 @@ describe('decodeJsMsg', () => {
 })
 
 describe('toReceivedMessage', () => {
-  it('正常な JsMsg を ReceivedMessage に変換できる', () => {
+  it('正常な JsMsg を ReceivedMessage に変換できる', async () => {
     const envelope = makeEnvelope({ occurredAt: '2026-02-15T00:00:00.000Z' })
     const msg = makeMockJsMsg(envelope)
 
-    const received = toReceivedMessage(msg)
+    const received = await run(toReceivedMessage(msg))
     expect(received.eventId).toBe('evt-1')
     expect(received.streamId).toBe('Order-o-1')
     expect(received.streamVersion).toBe(1)
@@ -95,52 +112,52 @@ describe('toReceivedMessage', () => {
     expect(received.occurredAt).toEqual(new Date('2026-02-15T00:00:00.000Z'))
   })
 
-  it('deliveryCount が attempts にマッピングされる', () => {
+  it('deliveryCount が attempts にマッピングされる', async () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope, {
       info: { deliveryCount: 5, streamSequence: 1, deliverySequence: 1 },
     })
 
-    const received = toReceivedMessage(msg)
+    const received = await run(toReceivedMessage(msg))
     expect(received.attempts).toBe(5)
   })
 
-  it('metadata ありの場合は ReceivedMessage に含まれる', () => {
+  it('metadata ありの場合は ReceivedMessage に含まれる', async () => {
     const envelope = makeEnvelope({
       metadata: { correlationId: 'corr-1', causationId: 'cause-1' },
     })
     const msg = makeMockJsMsg(envelope)
 
-    const received = toReceivedMessage(msg)
+    const received = await run(toReceivedMessage(msg))
     expect(received.metadata).toEqual({ correlationId: 'corr-1', causationId: 'cause-1' })
   })
 
-  it('metadata なしの場合は ReceivedMessage に含まれない', () => {
+  it('metadata なしの場合は ReceivedMessage に含まれない', async () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
-    const received = toReceivedMessage(msg)
+    const received = await run(toReceivedMessage(msg))
     expect(received.metadata).toBeUndefined()
   })
 
-  it('occurredAt 未指定時は現在時刻にフォールバックする', () => {
+  it('occurredAt 未指定時は現在時刻にフォールバックする', async () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
     const before = new Date()
-    const received = toReceivedMessage(msg)
+    const received = await run(toReceivedMessage(msg))
     const after = new Date()
 
     expect(received.occurredAt.getTime()).toBeGreaterThanOrEqual(before.getTime())
     expect(received.occurredAt.getTime()).toBeLessThanOrEqual(after.getTime())
   })
 
-  it('receivedAt は現在時刻が設定される', () => {
+  it('receivedAt は現在時刻が設定される', async () => {
     const envelope = makeEnvelope()
     const msg = makeMockJsMsg(envelope)
 
     const before = new Date()
-    const received = toReceivedMessage(msg)
+    const received = await run(toReceivedMessage(msg))
     const after = new Date()
 
     expect(received.receivedAt.getTime()).toBeGreaterThanOrEqual(before.getTime())

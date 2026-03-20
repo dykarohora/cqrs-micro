@@ -4,7 +4,8 @@ import { type JsMsg, jetstream } from '@nats-io/jetstream'
 import { connect, type NatsConnection } from '@nats-io/transport-node'
 import { Config, type ConfigError, Effect, pipe, Schema, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
-import { DlqPublisher } from './dlq.js'
+import { UnsupportedMessageFormatError } from '../unsupported-message-format-error.js'
+import type { DlqPublisher } from './dlq.js'
 
 const JetStreamEnvelopeSchema = Schema.Struct({
   eventId: Schema.String,
@@ -25,10 +26,7 @@ const EventRecordSchema = Schema.Struct({
   event_type: Schema.String,
   occurred_at: Schema.optional(Schema.String),
   payload: Schema.Unknown,
-  metadata: Schema.optional(Schema.Union(
-    Schema.Record({ key: Schema.String, value: Schema.Unknown }),
-    Schema.String,
-  )),
+  metadata: Schema.optional(Schema.Union(Schema.Record({ key: Schema.String, value: Schema.Unknown }), Schema.String)),
 })
 
 type EventRecord = Schema.Schema.Type<typeof EventRecordSchema>
@@ -68,39 +66,37 @@ const eventRecordToEnvelope = (record: EventRecord): JetStreamEnvelope => ({
     : {}),
 })
 
-export const decodeJsMsg = (msg: JsMsg): JetStreamEnvelope => {
-  const parsed = JSON.parse(new TextDecoder().decode(msg.data)) as unknown
+export const decodeJsMsg = (msg: JsMsg): Effect.Effect<JetStreamEnvelope, UnsupportedMessageFormatError> =>
+  Effect.try({
+    try: () => JSON.parse(new TextDecoder().decode(msg.data)) as unknown,
+    catch: (e) => new UnsupportedMessageFormatError({ reason: `JSON parse failed: ${String(e)}` }),
+  }).pipe(
+    Effect.flatMap((parsed) => {
+      if (isJetStreamEnvelope(parsed)) return Effect.succeed(parsed)
+      if (isEventRecord(parsed)) return Effect.succeed(eventRecordToEnvelope(parsed))
+      if (isDebeziumEnvelope(parsed)) return Effect.succeed(eventRecordToEnvelope(parsed.payload))
+      return Effect.fail(new UnsupportedMessageFormatError({ reason: 'no matching schema (JetStreamEnvelope / EventRecord / DebeziumEnvelope)' }))
+    }),
+  )
 
-  if (isJetStreamEnvelope(parsed)) {
-    return parsed
-  }
-  if (isEventRecord(parsed)) {
-    return eventRecordToEnvelope(parsed)
-  }
-  if (isDebeziumEnvelope(parsed)) {
-    return eventRecordToEnvelope(parsed.payload)
-  }
-
-  throw new Error('Unsupported message format')
-}
-
-export const toReceivedMessage = (msg: JsMsg): ReceivedMessage => {
-  const envelope = decodeJsMsg(msg)
-  const metadata =
-    envelope.metadata && typeof envelope.metadata === 'object' ? (envelope.metadata as EventMetadata) : undefined
-
-  return {
-    body: envelope.payload,
-    eventId: envelope.eventId,
-    streamId: envelope.streamId,
-    streamVersion: envelope.streamVersion,
-    eventType: envelope.eventType,
-    occurredAt: envelope.occurredAt ? new Date(envelope.occurredAt) : new Date(),
-    attempts: msg.info.deliveryCount,
-    receivedAt: new Date(),
-    ...(metadata ? { metadata } : {}),
-  }
-}
+export const toReceivedMessage = (msg: JsMsg): Effect.Effect<ReceivedMessage, UnsupportedMessageFormatError> =>
+  decodeJsMsg(msg).pipe(
+    Effect.map((envelope) => {
+      const metadata =
+        envelope.metadata && typeof envelope.metadata === 'object' ? (envelope.metadata as EventMetadata) : undefined
+      return {
+        body: envelope.payload,
+        eventId: envelope.eventId,
+        streamId: envelope.streamId,
+        streamVersion: envelope.streamVersion,
+        eventType: envelope.eventType,
+        occurredAt: envelope.occurredAt ? new Date(envelope.occurredAt) : new Date(),
+        attempts: msg.info.deliveryCount,
+        receivedAt: new Date(),
+        ...(metadata ? { metadata } : {}),
+      }
+    }),
+  )
 
 export const NatsConfig = {
   url: Config.string('NATS_URL').pipe(Config.withDefault('nats://127.0.0.1:4222')),
@@ -116,12 +112,15 @@ const openMessageStream = (
   stream: string,
   durable: string,
 ): Stream.Stream<JsMsg, UnknownException> =>
-  Stream.fromEffect(
-    Effect.tryPromise(async () => {
-      const consumer = await jetstream(nc).consumers.get(stream, durable)
-      return await consumer.consume()
-    }),
-  ).pipe(Stream.flatMap((messages) => Stream.fromAsyncIterable(messages, (e) => new UnknownException(e))))
+  pipe(
+    Stream.fromEffect(
+      Effect.tryPromise(async () => {
+        const consumer = await jetstream(nc).consumers.get(stream, durable)
+        return await consumer.consume()
+      }),
+    ),
+    Stream.flatMap((messages) => Stream.fromAsyncIterable(messages, (e) => new UnknownException(e))),
+  )
 
 const DEFAULT_MAX_ATTEMPTS = 10
 
@@ -138,9 +137,13 @@ const handleMsg = (
   maxAttempts: number,
 ): Effect.Effect<void, never> =>
   Effect.gen(function* () {
-    const receivedMessage = yield* Effect.try(() => toReceivedMessage(msg))
+    const receivedMessage = yield* toReceivedMessage(msg)
     yield* processMessage(receivedMessage).pipe(
-      Effect.flatMap(() => Effect.sync(() => { msg.ack() })),
+      Effect.flatMap(() =>
+        Effect.sync(() => {
+          msg.ack()
+        }),
+      ),
       Effect.catchAll((error) => {
         if (receivedMessage.attempts >= maxAttempts) {
           return dlq
@@ -158,9 +161,17 @@ const handleMsg = (
               attempts: receivedMessage.attempts,
               receivedAt: receivedMessage.receivedAt.toISOString(),
             })
-            .pipe(Effect.flatMap(() => Effect.sync(() => { msg.ack() })))
+            .pipe(
+              Effect.flatMap(() =>
+                Effect.sync(() => {
+                  msg.ack()
+                }),
+              ),
+            )
         }
-        return Effect.sync(() => { msg.nak() })
+        return Effect.sync(() => {
+          msg.nak()
+        })
       }),
     )
   }).pipe(
@@ -194,4 +205,3 @@ export const runConsumer = (
       Stream.runDrain,
     )
   })
-

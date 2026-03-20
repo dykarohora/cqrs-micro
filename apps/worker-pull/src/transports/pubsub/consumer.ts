@@ -2,18 +2,22 @@ import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { PubSub, type Message } from '@google-cloud/pubsub'
 import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
+import { UnsupportedMessageFormatError } from '../unsupported-message-format-error.js'
 
 export const PubSubConfig = {
   projectId: Config.string('PUBSUB_PROJECT_ID'),
   subscriptionName: Config.string('PUBSUB_SUBSCRIPTION').pipe(Config.withDefault('cqrs-events-sub')),
 }
 
-const toReceivedMessage = (message: Message): Effect.Effect<ReceivedMessage, UnknownException> =>
+const toReceivedMessage = (message: Message): Effect.Effect<ReceivedMessage, UnsupportedMessageFormatError> =>
   Effect.try({
     try: () => {
       const decoded = message.data.toString('utf8')
-      const event = JSON.parse(decoded) as Record<string, unknown>
-
+      return JSON.parse(decoded) as Record<string, unknown>
+    },
+    catch: (e) => new UnsupportedMessageFormatError({ reason: `JSON parse failed: ${String(e)}` }),
+  }).pipe(
+    Effect.flatMap((event) => {
       const asString = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined)
       const asNumber = (v: unknown): number | undefined =>
         typeof v === 'number' && Number.isFinite(v) ? v : undefined
@@ -25,7 +29,9 @@ const toReceivedMessage = (message: Message): Effect.Effect<ReceivedMessage, Unk
       const payload = event.payload
 
       if (!eventId || !streamId || !eventType || streamVersion === undefined || payload === undefined) {
-        throw new Error('eventId, streamId, streamVersion, eventType, payload are required')
+        return Effect.fail(
+          new UnsupportedMessageFormatError({ reason: 'eventId, streamId, streamVersion, eventType, payload are required' }),
+        )
       }
 
       const occurredAt = asString(event.occurredAt) ? new Date(event.occurredAt as string) : new Date()
@@ -34,21 +40,19 @@ const toReceivedMessage = (message: Message): Effect.Effect<ReceivedMessage, Unk
           ? (event.metadata as Record<string, unknown>)
           : undefined
 
-      return {
+      return Effect.succeed({
         body: payload,
         eventId,
         streamId,
         streamVersion,
         eventType,
         occurredAt,
-        // Pub/Sub の deliveryAttempt は 1 始まり（未設定時は 1 扱い）
         attempts: message.deliveryAttempt ?? 1,
         receivedAt: new Date(),
         ...(metadata ? { metadata } : {}),
-      } satisfies ReceivedMessage
-    },
-    catch: (e) => new UnknownException(e),
-  })
+      } satisfies ReceivedMessage)
+    }),
+  )
 
 // Pub/Sub Streaming Pull を Effect Stream に変換する
 // acquireRelease で subscription のライフサイクルを Stream に閉じ込める
@@ -99,7 +103,7 @@ const handleMsg = (
     ),
     Effect.catchAll((error) =>
       Effect.sync(() => {
-        console.warn(`[pubsub] decode error: ${toErrorString(error)}`)
+        console.warn(`[pubsub] unsupported message format: ${toErrorString(error)}`)
         message.nack()
       }),
     ),
