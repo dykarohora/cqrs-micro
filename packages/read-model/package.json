@@ -1,0 +1,26 @@
+{
+  "name": "@cqrs-micro/read-model",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "test:integration": "RUN_DB_TESTS=1 vitest run src/pg/pg-projection-applier.integration.test.ts",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cqrs-micro/core": "workspace:*",
+    "@effect/sql": "^0.49.0",
+    "@effect/sql-pg": "^0.50.3",
+    "effect": "^3.19.17"
+  },
+  "devDependencies": {
+    "@effect/vitest": "^0.27.0",
+    "@types/node": "^25.1.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.0"
+  }
+}

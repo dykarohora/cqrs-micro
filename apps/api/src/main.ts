@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { AggregateRepositoryLive, PgClientLive, PgEventStoreLive } from '@cqrs-micro/db'
+import { AggregateRepositoryLive, PgClientLive, PgEventStoreLive } from '@cqrs-micro/command-model'
 import { HttpApiBuilder, HttpApiSwagger } from '@effect/platform'
 import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
 import * as HttpServer from '@effect/platform/HttpServer'

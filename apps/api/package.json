@@ -13,7 +13,7 @@
   "dependencies": {
     "@cqrs-micro/contracts": "workspace:*",
     "@cqrs-micro/core": "workspace:*",
-    "@cqrs-micro/db": "workspace:*",
+    "@cqrs-micro/command-model": "workspace:*",
     "@effect/platform": "^0.94.4",
     "@effect/platform-node": "^0.104.1",
     "@effect/sql": "^0.49.0",

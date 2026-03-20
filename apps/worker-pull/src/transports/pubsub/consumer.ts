@@ -1,4 +1,4 @@
-import type { ReceivedMessage } from '@cqrs-micro/messaging'
+import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { PubSub, type Message } from '@google-cloud/pubsub'
 import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'

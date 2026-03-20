@@ -8,8 +8,8 @@
     "paths": {
       "@cqrs-micro/contracts": ["packages/contracts/src/index.ts"],
       "@cqrs-micro/core": ["packages/core/src/index.ts"],
-      "@cqrs-micro/db": ["packages/db/src/index.ts"],
-      "@cqrs-micro/messaging": ["packages/messaging/src/index.ts"]
+      "@cqrs-micro/command-model": ["packages/command-model/src/index.ts"],
+      "@cqrs-micro/read-model": ["packages/read-model/src/index.ts"]
     },
     "types": ["node"],
     "strict": true,

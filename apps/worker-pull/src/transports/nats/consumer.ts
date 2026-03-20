@@ -1,5 +1,5 @@
 import type { EventMetadata } from '@cqrs-micro/core'
-import type { ReceivedMessage } from '@cqrs-micro/messaging'
+import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { AckPolicy, type JsMsg, jetstream, jetstreamManager } from '@nats-io/jetstream'
 import { connect, type NatsConnection } from '@nats-io/transport-node'
 import { Config, type ConfigError, Effect, pipe, Schema, Stream } from 'effect'

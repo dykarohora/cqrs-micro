@@ -1,4 +1,4 @@
-import type { ReceivedMessage } from '@cqrs-micro/messaging'
+import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { Context, type Effect } from 'effect'
 import type { DlqPublisher } from './transports/nats/dlq.js'
 

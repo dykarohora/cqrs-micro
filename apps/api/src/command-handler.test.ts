@@ -1,7 +1,7 @@
 import { Effect, Exit, Layer } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { AggregateNotFoundError } from '@cqrs-micro/core'
-import { AggregateRepository } from '@cqrs-micro/db'
+import { AggregateRepository } from '@cqrs-micro/command-model'
 import { executeCreate, executeUpdate, executeUpsert, loadOrInit } from './command-handler.js'
 import { PreconditionFailedError } from './command-handler.js'
 

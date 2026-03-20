@@ -1,6 +1,6 @@
 import { Data, Effect } from 'effect'
 import type { EventMetadata } from '@cqrs-micro/core'
-import type { ReceivedMessage } from '@cqrs-micro/messaging'
+import type { ReceivedMessage } from '@cqrs-micro/read-model'
 
 export class InvalidPushEnvelopeError extends Data.TaggedError('InvalidPushEnvelopeError')<{
   readonly reason: string

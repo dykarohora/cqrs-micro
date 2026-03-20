@@ -7,12 +7,17 @@ import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
 import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
 import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
 import { NodeRuntime } from '@effect/platform-node'
-import { PgClientLive, orderProjector, invoiceProjector, inventoryProjector } from '@cqrs-micro/db'
-import { createSqlProjectionApplier } from '@cqrs-micro/messaging'
+import {
+  inventoryProjector,
+  invoiceProjector,
+  orderProjector,
+  PgClientLive,
+  PgProjectionApplierLive,
+  ProjectionApplier,
+} from '@cqrs-micro/read-model'
 import { decodePushEnvelope } from './push-handler.js'
 
 const projectors = [orderProjector, invoiceProjector, inventoryProjector] as const
-const applier = createSqlProjectionApplier(projectors)
 
 const MAX_ATTEMPTS = 10
 
@@ -29,9 +34,9 @@ const routes = HttpRouter.empty.pipe(
       const req = yield* HttpServerRequest.HttpServerRequest
       const body = yield* req.json
       const message = yield* decodePushEnvelope(body)
+      const applier = yield* ProjectionApplier
 
-      return yield* applier(message).pipe(
-        Effect.provide(PgClientLive),
+      return yield* applier.apply(message).pipe(
         Effect.flatMap(() => HttpServerResponse.json({ ok: true }, { status: 200 })),
         Effect.catchAll((error) =>
           message.attempts >= MAX_ATTEMPTS
@@ -59,11 +64,13 @@ const ServerLive = NodeHttpServer.layerConfig(
   { port: Config.number('PORT').pipe(Config.withDefault(3001)) },
 )
 
+const ProjectionApplierLayer = PgProjectionApplierLive([...projectors]).pipe(Layer.provide(PgClientLive))
+
 const ServerLayer = routes.pipe(
   HttpServer.serve(HttpMiddleware.logger),
   HttpServer.withLogAddress,
   Layer.provide(ServerLive),
-  Layer.provide(PgClientLive),
+  Layer.provide(ProjectionApplierLayer),
 )
 
 NodeRuntime.runMain(Layer.launch(ServerLayer))

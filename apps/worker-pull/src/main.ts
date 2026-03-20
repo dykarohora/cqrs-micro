@@ -1,6 +1,12 @@
-import { inventoryProjector, invoiceProjector, orderProjector, PgClientLive } from '@cqrs-micro/db'
-import type { ReceivedMessage } from '@cqrs-micro/messaging'
-import { createSqlProjectionApplier } from '@cqrs-micro/messaging'
+import {
+  inventoryProjector,
+  invoiceProjector,
+  orderProjector,
+  PgClientLive,
+  PgProjectionApplierLive,
+  ProjectionApplier,
+} from '@cqrs-micro/read-model'
+import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { NodeRuntime } from '@effect/platform-node'
 import { Config, Effect, Layer } from 'effect'
 import { MessageSource } from './message-source.js'
@@ -8,11 +14,11 @@ import { NatsDlqLive, NatsMessageSourceLive } from './transports/nats/index.js'
 import { PubSubMessageSourceLive } from './transports/pubsub/index.js'
 
 const projectors = [orderProjector, invoiceProjector, inventoryProjector] as const
-const applier = createSqlProjectionApplier(projectors)
 
 const program = Effect.gen(function* () {
   const backend = yield* Config.string('MESSAGE_BACKEND').pipe(Config.withDefault('nats'))
   const source = yield* MessageSource
+  const applier = yield* ProjectionApplier
 
   yield* source.run((message: ReceivedMessage) =>
     Effect.gen(function* () {
@@ -20,7 +26,7 @@ const program = Effect.gen(function* () {
         `[worker-pull/${backend}] received eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion} attempts=${message.attempts}`,
       )
 
-      yield* applier(message).pipe(Effect.provide(PgClientLive))
+      yield* applier.apply(message)
 
       yield* Effect.log(
         `[worker-pull/${backend}] handled eventId=${message.eventId} type=${message.eventType} stream=${message.streamId} version=${message.streamVersion}`,
@@ -36,6 +42,8 @@ const MessageSourceLayer = Config.string('MESSAGE_BACKEND').pipe(
   Layer.unwrapEffect,
 )
 
-const AppLayer = Layer.mergeAll(MessageSourceLayer, NatsDlqLive)
+const ProjectionApplierLayer = PgProjectionApplierLive([...projectors]).pipe(Layer.provide(PgClientLive))
+
+const AppLayer = Layer.mergeAll(MessageSourceLayer, NatsDlqLive, ProjectionApplierLayer)
 
 NodeRuntime.runMain(program.pipe(Effect.provide(AppLayer)))
