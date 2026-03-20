@@ -75,7 +75,11 @@ export const decodeJsMsg = (msg: JsMsg): Effect.Effect<JetStreamEnvelope, Unsupp
       if (isJetStreamEnvelope(parsed)) return Effect.succeed(parsed)
       if (isEventRecord(parsed)) return Effect.succeed(eventRecordToEnvelope(parsed))
       if (isDebeziumEnvelope(parsed)) return Effect.succeed(eventRecordToEnvelope(parsed.payload))
-      return Effect.fail(new UnsupportedMessageFormatError({ reason: 'no matching schema (JetStreamEnvelope / EventRecord / DebeziumEnvelope)' }))
+      return Effect.fail(
+        new UnsupportedMessageFormatError({
+          reason: 'no matching schema (JetStreamEnvelope / EventRecord / DebeziumEnvelope)',
+        }),
+      )
     }),
   )
 
@@ -193,15 +197,12 @@ export const runConsumer = (
     const stream = yield* NatsConfig.stream
     const durable = yield* NatsConfig.consumer
 
-    // Stream.acquireRelease が接続のライフサイクル（確立→解放）を内包する
-    // scoped() が内部で適用されるため Scope が R 型に現れない
     yield* pipe(
       Stream.acquireRelease(
         Effect.tryPromise(() => connect({ servers: url })),
         (nc: NatsConnection) => Effect.tryPromise((): Promise<void> => nc.drain()).pipe(Effect.ignoreLogged),
       ),
       Stream.flatMap((nc) => openMessageStream(nc, stream, durable)),
-      Stream.mapEffect((msg) => handleMsg(msg, processMessage, dlq, maxAttempts)),
-      Stream.runDrain,
+      Stream.runForEach((msg) => handleMsg(msg, processMessage, dlq, maxAttempts)),
     )
   })

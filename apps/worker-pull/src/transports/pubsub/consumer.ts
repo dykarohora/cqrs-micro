@@ -119,7 +119,6 @@ export const runPubSubConsumer = (
 
     yield* pipe(
       openMessageStream(projectId, subscriptionName),
-      Stream.mapEffect((msg) => handleMsg(msg, processMessage, maxAttempts)),
-      Stream.runDrain,
+      Stream.runForEach((msg) => handleMsg(msg, processMessage, maxAttempts)),
     )
   })
