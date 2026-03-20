@@ -10,12 +10,12 @@ import { jsonResponse } from '../common.js'
 export const getInvoiceHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQueries', 'getInvoice', ({ path }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
-    const invoices = yield* sql`SELECT * FROM invoices WHERE id = ${path.id}`
+    const invoices = yield* sql`SELECT * FROM read_model.invoices WHERE id = ${path.id}`
     if (invoices.length === 0) {
       return yield* jsonResponse({ error: 'Not Found' }, 404)
     }
     const invoice = invoices[0]
-    const lines = yield* sql`SELECT * FROM invoice_lines WHERE invoice_id = ${path.id} ORDER BY id`
+    const lines = yield* sql`SELECT * FROM read_model.invoice_lines WHERE invoice_id = ${path.id} ORDER BY id`
     const version = invoice.version as number
     return yield* jsonResponse(
       { ...invoice, lines },

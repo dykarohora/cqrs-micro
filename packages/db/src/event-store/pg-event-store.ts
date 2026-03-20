@@ -31,7 +31,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
       execute: ({ streamId, fromVersion }) =>
         sql`
           SELECT event_id, stream_id, stream_version, event_type, payload, metadata, occurred_at
-          FROM events
+          FROM event_store.events
           WHERE stream_id = ${streamId} AND stream_version > ${fromVersion}
           ORDER BY stream_version ASC
         `,
@@ -40,7 +40,7 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
     const getCurrentVersion = (streamId: string): Effect.Effect<number, EventStoreError> =>
       pipe(
         sql<{ readonly stream_version: number }>`
-          SELECT stream_version FROM events
+          SELECT stream_version FROM event_store.events
           WHERE stream_id = ${streamId}
           ORDER BY stream_version DESC
           LIMIT 1
@@ -68,21 +68,13 @@ export const PgEventStoreLive: Layer.Layer<EventStore, never, SqlClient.SqlClien
 
               for (const event of events) {
                 version++
-                yield* sql`INSERT INTO events ${sql.insert({
+                yield* sql`INSERT INTO event_store.events ${sql.insert({
                   event_id: event.eventId,
                   stream_id: streamId,
                   stream_version: version,
                   event_type: event.eventType,
                   payload: pg.json(event.payload),
                   metadata: pg.json(event.metadata ?? {}),
-                  occurred_at: event.occurredAt.toISOString(),
-                })}`
-                yield* sql`INSERT INTO outbox ${sql.insert({
-                  event_id: event.eventId,
-                  stream_id: streamId,
-                  stream_version: version,
-                  event_type: event.eventType,
-                  payload: pg.json(event.payload),
                   occurred_at: event.occurredAt.toISOString(),
                 })}`
               }

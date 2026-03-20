@@ -1,5 +1,9 @@
+CREATE SCHEMA event_store;
+CREATE SCHEMA read_model;
+CREATE SCHEMA messaging;
+
 -- Event Store (append-only)
-CREATE TABLE events (
+CREATE TABLE event_store.events (
   event_id       TEXT PRIMARY KEY,
   stream_id      TEXT NOT NULL,
   stream_version INTEGER NOT NULL,
@@ -9,23 +13,10 @@ CREATE TABLE events (
   occurred_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_events_stream_version UNIQUE (stream_id, stream_version)
 );
-CREATE INDEX idx_events_stream ON events (stream_id, stream_version);
-
--- Outbox (CDC picks up rows where published_at IS NULL)
-CREATE TABLE outbox (
-  outbox_id      BIGSERIAL PRIMARY KEY,
-  event_id       TEXT NOT NULL REFERENCES events(event_id),
-  stream_id      TEXT NOT NULL,
-  stream_version INTEGER NOT NULL,
-  event_type     TEXT NOT NULL,
-  payload        JSONB NOT NULL,
-  occurred_at    TIMESTAMPTZ NOT NULL,
-  published_at   TIMESTAMPTZ
-);
-CREATE INDEX idx_outbox_unpublished ON outbox (outbox_id) WHERE published_at IS NULL;
+CREATE INDEX idx_events_stream ON event_store.events (stream_id, stream_version);
 
 -- Snapshots (optional)
-CREATE TABLE snapshots (
+CREATE TABLE event_store.snapshots (
   stream_id      TEXT PRIMARY KEY,
   stream_version INTEGER NOT NULL,
   state          JSONB NOT NULL,
@@ -33,7 +24,7 @@ CREATE TABLE snapshots (
 );
 
 -- Read Model: Orders
-CREATE TABLE orders (
+CREATE TABLE read_model.orders (
   id                  TEXT PRIMARY KEY,
   order_number        TEXT NOT NULL UNIQUE,
   customer_id         TEXT NOT NULL,
@@ -48,9 +39,9 @@ CREATE TABLE orders (
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE order_lines (
+CREATE TABLE read_model.order_lines (
   id           TEXT PRIMARY KEY,
-  order_id     TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  order_id     TEXT NOT NULL REFERENCES read_model.orders(id) ON DELETE CASCADE,
   product_id   TEXT NOT NULL,
   product_name TEXT NOT NULL,
   quantity     INTEGER NOT NULL,
@@ -59,7 +50,7 @@ CREATE TABLE order_lines (
 );
 
 -- Read Model: Invoices
-CREATE TABLE invoices (
+CREATE TABLE read_model.invoices (
   id              TEXT PRIMARY KEY,
   order_id        TEXT NOT NULL,
   invoice_number  TEXT NOT NULL UNIQUE,
@@ -75,9 +66,9 @@ CREATE TABLE invoices (
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE invoice_lines (
+CREATE TABLE read_model.invoice_lines (
   id          TEXT PRIMARY KEY,
-  invoice_id  TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  invoice_id  TEXT NOT NULL REFERENCES read_model.invoices(id) ON DELETE CASCADE,
   description TEXT NOT NULL,
   quantity    INTEGER NOT NULL,
   unit_price  NUMERIC(12,2) NOT NULL,
@@ -85,7 +76,7 @@ CREATE TABLE invoice_lines (
 );
 
 -- Read Model: Inventory
-CREATE TABLE inventory_items (
+CREATE TABLE read_model.inventory_items (
   id                TEXT PRIMARY KEY,
   warehouse_id      TEXT NOT NULL,
   product_id        TEXT NOT NULL,
@@ -96,7 +87,7 @@ CREATE TABLE inventory_items (
   CONSTRAINT uq_inventory_warehouse_product UNIQUE (warehouse_id, product_id)
 );
 
-CREATE TABLE inventory_ledger (
+CREATE TABLE read_model.inventory_ledger (
   id           TEXT PRIMARY KEY,
   warehouse_id TEXT NOT NULL,
   product_id   TEXT NOT NULL,
@@ -106,14 +97,14 @@ CREATE TABLE inventory_ledger (
   occurred_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Projection State (Worker progress tracking)
-CREATE TABLE projection_state (
+-- Messaging: Projection State (Worker progress tracking)
+CREATE TABLE messaging.projection_state (
   stream_id    TEXT PRIMARY KEY,
   last_version INTEGER NOT NULL DEFAULT 0
 );
 
--- Processed Events (idempotency check)
-CREATE TABLE processed_events (
+-- Messaging: Processed Events (idempotency check)
+CREATE TABLE messaging.processed_events (
   event_id     TEXT PRIMARY KEY,
   processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

@@ -29,11 +29,12 @@ const makeEvent = (
 const setupTables = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
 
-  yield* sql`DROP TABLE IF EXISTS outbox`
-  yield* sql`DROP TABLE IF EXISTS events`
+  yield* sql`DROP TABLE IF EXISTS event_store.events`
+  yield* sql`DROP SCHEMA IF EXISTS event_store CASCADE`
+  yield* sql`CREATE SCHEMA event_store`
 
   yield* sql`
-    CREATE TABLE events (
+    CREATE TABLE event_store.events (
       event_id       TEXT PRIMARY KEY,
       stream_id      TEXT NOT NULL,
       stream_version INTEGER NOT NULL,
@@ -44,31 +45,19 @@ const setupTables = Effect.gen(function* () {
       CONSTRAINT uq_events_stream_version UNIQUE (stream_id, stream_version)
     )
   `
-  yield* sql`
-    CREATE TABLE outbox (
-      outbox_id      BIGSERIAL PRIMARY KEY,
-      event_id       TEXT NOT NULL REFERENCES events(event_id),
-      stream_id      TEXT NOT NULL,
-      stream_version INTEGER NOT NULL,
-      event_type     TEXT NOT NULL,
-      payload        JSONB NOT NULL,
-      occurred_at    TIMESTAMPTZ NOT NULL,
-      published_at   TIMESTAMPTZ
-    )
-  `
 })
 
 const truncateTables = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
-  yield* sql`TRUNCATE TABLE outbox, events RESTART IDENTITY`
+  yield* sql`TRUNCATE TABLE event_store.events RESTART IDENTITY`
 })
 
-if (!runDbTests) {
+if (runDbTests) {
   layer(DbLayer)('PgEventStore integration', (it) => {
     beforeAll(() => Effect.runPromise(Effect.provide(setupTables, PgClientLive)))
     beforeEach(() => Effect.runPromise(Effect.provide(truncateTables, PgClientLive)))
 
-    it.effect('appendToStream は events/outbox を同一TXで書き込む', () =>
+    it.effect('appendToStream は event_store.events にイベントを書き込む', () =>
       Effect.gen(function* () {
         const store = yield* EventStore
         const sql = yield* SqlClient.SqlClient
@@ -85,10 +74,8 @@ if (!runDbTests) {
         const result = yield* store.appendToStream(streamId, events, 0)
         expect(result.newVersion).toBe(2)
 
-        const eventRows = yield* sql<{ readonly count: string }>`SELECT COUNT(*)::text AS count FROM events`
-        const outboxRows = yield* sql<{ readonly count: string }>`SELECT COUNT(*)::text AS count FROM outbox`
+        const eventRows = yield* sql<{ readonly count: string }>`SELECT COUNT(*)::text AS count FROM event_store.events`
         expect(Number(eventRows[0].count)).toBe(2)
-        expect(Number(outboxRows[0].count)).toBe(2)
       }),
     )
 
@@ -110,10 +97,8 @@ if (!runDbTests) {
         const error = yield* Effect.flip(store.appendToStream(streamId, events, 0))
         expect(error._tag).toBe('EventStoreError')
 
-        const eventRows = yield* sql<{ readonly count: string }>`SELECT COUNT(*)::text AS count FROM events`
-        const outboxRows = yield* sql<{ readonly count: string }>`SELECT COUNT(*)::text AS count FROM outbox`
+        const eventRows = yield* sql<{ readonly count: string }>`SELECT COUNT(*)::text AS count FROM event_store.events`
         expect(Number(eventRows[0].count)).toBe(0)
-        expect(Number(outboxRows[0].count)).toBe(0)
       }),
     )
 
@@ -202,5 +187,5 @@ if (!runDbTests) {
     )
   })
 } else {
-  describe.skip('PgEventStore integration', () => {})
+  describe.skip('PgEventStore integration (RUN_DB_TESTS=1 で有効化)', () => {})
 }

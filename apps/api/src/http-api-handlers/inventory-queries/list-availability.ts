@@ -19,7 +19,7 @@ export const listAvailabilityHandler = HttpApiBuilder.handler(
 
       if (warehouseId && productId) {
         const items = yield* sql`
-          SELECT * FROM inventory_items
+          SELECT * FROM read_model.inventory_items
           WHERE warehouse_id = ${warehouseId} AND product_id = ${productId}
         `
         if (items.length === 0) {
@@ -31,10 +31,10 @@ export const listAvailabilityHandler = HttpApiBuilder.handler(
       }
 
       const items = warehouseId
-        ? yield* sql`SELECT * FROM inventory_items WHERE warehouse_id = ${warehouseId} ORDER BY product_id`
+        ? yield* sql`SELECT * FROM read_model.inventory_items WHERE warehouse_id = ${warehouseId} ORDER BY product_id`
         : productId
-          ? yield* sql`SELECT * FROM inventory_items WHERE product_id = ${productId} ORDER BY warehouse_id`
-          : yield* sql`SELECT * FROM inventory_items ORDER BY warehouse_id, product_id`
+          ? yield* sql`SELECT * FROM read_model.inventory_items WHERE product_id = ${productId} ORDER BY warehouse_id`
+          : yield* sql`SELECT * FROM read_model.inventory_items ORDER BY warehouse_id, product_id`
 
       return yield* jsonResponse({ items, total: items.length }, 200)
     }).pipe(Effect.catchAll(handleError)),

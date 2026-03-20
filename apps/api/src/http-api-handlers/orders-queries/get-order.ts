@@ -10,12 +10,12 @@ import { jsonResponse } from '../common.js'
 export const getOrderHandler = HttpApiBuilder.handler(CqrsApi, 'ordersQueries', 'getOrder', ({ path }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
-    const orders = yield* sql`SELECT * FROM orders WHERE id = ${path.id}`
+    const orders = yield* sql`SELECT * FROM read_model.orders WHERE id = ${path.id}`
     if (orders.length === 0) {
       return yield* jsonResponse({ error: 'Not Found' }, 404)
     }
     const order = orders[0]
-    const lines = yield* sql`SELECT * FROM order_lines WHERE order_id = ${path.id} ORDER BY id`
+    const lines = yield* sql`SELECT * FROM read_model.order_lines WHERE order_id = ${path.id} ORDER BY id`
     const version = order.version as number
     return yield* jsonResponse(
       { ...order, lines },

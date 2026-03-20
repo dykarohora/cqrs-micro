@@ -53,7 +53,7 @@ export const createSqlProjectionApplier =
       yield* sql.withTransaction(
         Effect.gen(function* () {
           const inserted = yield* sql<{ readonly event_id: string }>`
-            INSERT INTO processed_events (event_id, processed_at)
+            INSERT INTO messaging.processed_events (event_id, processed_at)
             VALUES (${message.eventId}, NOW())
             ON CONFLICT (event_id) DO NOTHING
             RETURNING event_id
@@ -64,7 +64,7 @@ export const createSqlProjectionApplier =
 
           const stateRows = yield* sql<{ readonly last_version: number }>`
             SELECT last_version
-            FROM projection_state
+            FROM messaging.projection_state
             WHERE stream_id = ${message.streamId}
             FOR UPDATE
           `
@@ -88,7 +88,7 @@ export const createSqlProjectionApplier =
           yield* projector.apply(event)
 
           yield* sql`
-            INSERT INTO projection_state (stream_id, last_version)
+            INSERT INTO messaging.projection_state (stream_id, last_version)
             VALUES (${message.streamId}, ${message.streamVersion})
             ON CONFLICT (stream_id)
             DO UPDATE SET last_version = EXCLUDED.last_version

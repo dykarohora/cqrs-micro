@@ -13,12 +13,12 @@ export const listInvoicesHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQuer
     const offset = urlParams.offset ?? 0
 
     const items = status
-      ? yield* sql`SELECT * FROM invoices WHERE status = ${status} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`
-      : yield* sql`SELECT * FROM invoices ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`
+      ? yield* sql`SELECT * FROM read_model.invoices WHERE status = ${status} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`
+      : yield* sql`SELECT * FROM read_model.invoices ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`
 
     const countResult = status
-      ? yield* sql`SELECT count(*)::int as total FROM invoices WHERE status = ${status}`
-      : yield* sql`SELECT count(*)::int as total FROM invoices`
+      ? yield* sql`SELECT count(*)::int as total FROM read_model.invoices WHERE status = ${status}`
+      : yield* sql`SELECT count(*)::int as total FROM read_model.invoices`
 
     const total = countResult[0]?.total ?? 0
     return yield* jsonResponse({ items, total }, 200)

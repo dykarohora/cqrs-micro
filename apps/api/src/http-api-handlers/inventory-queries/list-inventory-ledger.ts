@@ -20,27 +20,27 @@ export const listInventoryLedgerHandler = HttpApiBuilder.handler(
       const items =
         warehouseId && productId
           ? yield* sql`
-              SELECT * FROM inventory_ledger
+              SELECT * FROM read_model.inventory_ledger
               WHERE warehouse_id = ${warehouseId} AND product_id = ${productId}
               ORDER BY occurred_at DESC LIMIT ${limit} OFFSET ${offset}
             `
           : warehouseId
             ? yield* sql`
-                SELECT * FROM inventory_ledger
+                SELECT * FROM read_model.inventory_ledger
                 WHERE warehouse_id = ${warehouseId}
                 ORDER BY occurred_at DESC LIMIT ${limit} OFFSET ${offset}
               `
             : yield* sql`
-                SELECT * FROM inventory_ledger
+                SELECT * FROM read_model.inventory_ledger
                 ORDER BY occurred_at DESC LIMIT ${limit} OFFSET ${offset}
               `
 
       const countResult =
         warehouseId && productId
-          ? yield* sql`SELECT count(*)::int as total FROM inventory_ledger WHERE warehouse_id = ${warehouseId} AND product_id = ${productId}`
+          ? yield* sql`SELECT count(*)::int as total FROM read_model.inventory_ledger WHERE warehouse_id = ${warehouseId} AND product_id = ${productId}`
           : warehouseId
-            ? yield* sql`SELECT count(*)::int as total FROM inventory_ledger WHERE warehouse_id = ${warehouseId}`
-            : yield* sql`SELECT count(*)::int as total FROM inventory_ledger`
+            ? yield* sql`SELECT count(*)::int as total FROM read_model.inventory_ledger WHERE warehouse_id = ${warehouseId}`
+            : yield* sql`SELECT count(*)::int as total FROM read_model.inventory_ledger`
 
       const total = countResult[0]?.total ?? 0
       return yield* jsonResponse({ items, total }, 200)
