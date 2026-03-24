@@ -1,3 +1,4 @@
+import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import {
   inventoryProjector,
   invoiceProjector,
@@ -6,7 +7,6 @@ import {
   PgProjectionApplierLive,
   ProjectionApplier,
 } from '@cqrs-micro/read-model'
-import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { NodeRuntime } from '@effect/platform-node'
 import { Config, Effect, Layer } from 'effect'
 import { MessageSourceService } from './message-source.js'

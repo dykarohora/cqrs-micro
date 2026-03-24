@@ -7,6 +7,7 @@ import { UnknownException } from 'effect/Cause'
 import { UnsupportedMessageFormatError } from '../unsupported-message-format-error.js'
 import type { DlqPublisher } from './dlq.js'
 
+// JsMsg として直接 publish された場合の形式（camelCase）
 const JetStreamEnvelopeSchema = Schema.Struct({
   eventId: Schema.String,
   streamId: Schema.String,
@@ -17,8 +18,7 @@ const JetStreamEnvelopeSchema = Schema.Struct({
   metadata: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
 })
 
-export type JetStreamEnvelope = Schema.Schema.Type<typeof JetStreamEnvelopeSchema>
-
+// Debezium が event_store.events を CDC した場合の形式（snake_case）
 const EventRecordSchema = Schema.Struct({
   event_id: Schema.String,
   stream_id: Schema.String,
@@ -31,8 +31,7 @@ const EventRecordSchema = Schema.Struct({
 
 type EventRecord = Schema.Schema.Type<typeof EventRecordSchema>
 
-// Debezium の ExtractNewRecordState transform 後の形式
-// payload フィールドが EventRecord であることをスキーマで保証する
+// Debezium の ExtractNewRecordState transform 後の形式（payload フィールドに EventRecord）
 const DebeziumEnvelopeSchema = Schema.Struct({
   payload: EventRecordSchema,
 })
@@ -43,10 +42,8 @@ const isDebeziumEnvelope = Schema.is(DebeziumEnvelopeSchema)
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-const parseJsonIfString = (value: unknown) => {
-  if (typeof value !== 'string') {
-    return value
-  }
+const parseJsonIfString = (value: unknown): unknown => {
+  if (typeof value !== 'string') return value
   try {
     return JSON.parse(value) as unknown
   } catch {
@@ -54,51 +51,50 @@ const parseJsonIfString = (value: unknown) => {
   }
 }
 
-const eventRecordToEnvelope = (record: EventRecord): JetStreamEnvelope => ({
-  eventId: record.event_id,
-  streamId: record.stream_id,
-  streamVersion: record.stream_version,
-  eventType: record.event_type,
-  payload: parseJsonIfString(record.payload),
-  ...(record.occurred_at ? { occurredAt: record.occurred_at } : {}),
-  ...(record.metadata && isObject(parseJsonIfString(record.metadata))
-    ? { metadata: parseJsonIfString(record.metadata) as Record<string, unknown> }
-    : {}),
+const fromJetStreamEnvelope = (
+  parsed: Schema.Schema.Type<typeof JetStreamEnvelopeSchema>,
+  msg: JsMsg,
+): ReceivedMessage => ({
+  body: parsed.payload,
+  eventId: parsed.eventId,
+  streamId: parsed.streamId,
+  streamVersion: parsed.streamVersion,
+  eventType: parsed.eventType,
+  occurredAt: parsed.occurredAt ? new Date(parsed.occurredAt) : new Date(),
+  attempts: msg.info.deliveryCount,
+  receivedAt: new Date(),
+  ...(isObject(parsed.metadata) ? { metadata: parsed.metadata as EventMetadata } : {}),
 })
 
-export const decodeJsMsg = (msg: JsMsg): Effect.Effect<JetStreamEnvelope, UnsupportedMessageFormatError> =>
+const fromEventRecord = (record: EventRecord, msg: JsMsg): ReceivedMessage => {
+  const metadata = parseJsonIfString(record.metadata)
+  return {
+    body: parseJsonIfString(record.payload),
+    eventId: record.event_id,
+    streamId: record.stream_id,
+    streamVersion: record.stream_version,
+    eventType: record.event_type,
+    occurredAt: record.occurred_at ? new Date(record.occurred_at) : new Date(),
+    attempts: msg.info.deliveryCount,
+    receivedAt: new Date(),
+    ...(isObject(metadata) ? { metadata: metadata as EventMetadata } : {}),
+  }
+}
+
+export const decodeJsMsg = (msg: JsMsg): Effect.Effect<ReceivedMessage, UnsupportedMessageFormatError> =>
   Effect.try({
     try: () => JSON.parse(new TextDecoder().decode(msg.data)) as unknown,
     catch: (e) => new UnsupportedMessageFormatError({ reason: `JSON parse failed: ${String(e)}` }),
   }).pipe(
     Effect.flatMap((parsed) => {
-      if (isJetStreamEnvelope(parsed)) return Effect.succeed(parsed)
-      if (isEventRecord(parsed)) return Effect.succeed(eventRecordToEnvelope(parsed))
-      if (isDebeziumEnvelope(parsed)) return Effect.succeed(eventRecordToEnvelope(parsed.payload))
+      if (isJetStreamEnvelope(parsed)) return Effect.succeed(fromJetStreamEnvelope(parsed, msg))
+      if (isEventRecord(parsed)) return Effect.succeed(fromEventRecord(parsed, msg))
+      if (isDebeziumEnvelope(parsed)) return Effect.succeed(fromEventRecord(parsed.payload, msg))
       return Effect.fail(
         new UnsupportedMessageFormatError({
           reason: 'no matching schema (JetStreamEnvelope / EventRecord / DebeziumEnvelope)',
         }),
       )
-    }),
-  )
-
-export const toReceivedMessage = (msg: JsMsg): Effect.Effect<ReceivedMessage, UnsupportedMessageFormatError> =>
-  decodeJsMsg(msg).pipe(
-    Effect.map((envelope) => {
-      const metadata =
-        envelope.metadata && typeof envelope.metadata === 'object' ? (envelope.metadata as EventMetadata) : undefined
-      return {
-        body: envelope.payload,
-        eventId: envelope.eventId,
-        streamId: envelope.streamId,
-        streamVersion: envelope.streamVersion,
-        eventType: envelope.eventType,
-        occurredAt: envelope.occurredAt ? new Date(envelope.occurredAt) : new Date(),
-        attempts: msg.info.deliveryCount,
-        receivedAt: new Date(),
-        ...(metadata ? { metadata } : {}),
-      }
     }),
   )
 
@@ -134,51 +130,47 @@ const toErrorString = (error: unknown): string =>
 // JsMsg を ReceivedMessage に変換して processMessage を実行する
 // 成功なら ack、失敗でリトライ上限なら DLQ → ack、それ以外は nack
 // デコード失敗など processMessage の外でエラーが起きた場合は即 nack する
-const handleMsg = (
+export const handleMsg = (
   msg: JsMsg,
   processMessage: (msg: ReceivedMessage) => Effect.Effect<void, unknown>,
   dlq: DlqPublisher['Type'],
   maxAttempts: number,
 ): Effect.Effect<void, never> =>
-  Effect.gen(function* () {
-    const receivedMessage = yield* toReceivedMessage(msg)
-    yield* processMessage(receivedMessage).pipe(
-      Effect.flatMap(() =>
-        Effect.sync(() => {
-          msg.ack()
-        }),
-      ),
-      Effect.catchAll((error) => {
-        if (receivedMessage.attempts >= maxAttempts) {
-          return dlq
-            .publish({
-              event: {
-                eventId: receivedMessage.eventId,
-                eventType: receivedMessage.eventType,
-                streamId: receivedMessage.streamId,
-                payload: receivedMessage.body,
-                metadata: receivedMessage.metadata,
-                occurredAt: receivedMessage.occurredAt,
-                streamVersion: receivedMessage.streamVersion,
-              },
-              error: toErrorString(error),
-              attempts: receivedMessage.attempts,
-              receivedAt: receivedMessage.receivedAt.toISOString(),
-            })
-            .pipe(
-              Effect.flatMap(() =>
-                Effect.sync(() => {
-                  msg.ack()
-                }),
-              ),
-            )
-        }
-        return Effect.sync(() => {
-          msg.nak()
-        })
-      }),
-    )
-  }).pipe(
+  pipe(
+    Effect.gen(function* () {
+      const received = yield* decodeJsMsg(msg)
+
+      yield* pipe(
+        processMessage(received),
+        Effect.flatMap(() => Effect.sync(() => msg.ack())),
+        Effect.catchAll((error) =>
+          pipe(
+            received.attempts >= maxAttempts,
+            Effect.if({
+              onFalse: () => Effect.sync(() => msg.nak()),
+              onTrue: () =>
+                pipe(
+                  dlq.publish({
+                    event: {
+                      eventId: received.eventId,
+                      eventType: received.eventType,
+                      streamId: received.streamId,
+                      payload: received.body,
+                      metadata: received.metadata,
+                      occurredAt: received.occurredAt,
+                      streamVersion: received.streamVersion,
+                    },
+                    error: toErrorString(error),
+                    attempts: received.attempts,
+                    receivedAt: received.receivedAt.toISOString(),
+                  }),
+                  Effect.flatMap(() => Effect.sync(() => msg.ack())),
+                ),
+            }),
+          ),
+        ),
+      )
+    }),
     Effect.catchAll((error) =>
       Effect.sync(() => {
         console.warn(`worker-pull process error: ${toErrorString(error)}`)
