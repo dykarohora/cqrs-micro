@@ -1,14 +1,10 @@
+import { AggregateNotFoundError, ConcurrencyError, OrderErrors } from '@cqrs-micro/core'
+import type * as HttpServerResponse from '@effect/platform/HttpServerResponse'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
-import type * as HttpServerResponse from '@effect/platform/HttpServerResponse'
-import {
-  AggregateNotFoundError,
-  ConcurrencyError,
-  OrderErrors,
-} from '@cqrs-micro/core'
 import { PreconditionFailedError } from '../command-handler.js'
 import { toHttpResponse } from './error-handler.js'
-import { VersionRequiredError, InvalidIfMatchError } from './version.js'
+import { InvalidIfMatchError, VersionRequiredError } from './version.js'
 
 const runResponse = (error: unknown): HttpServerResponse.HttpServerResponse => Effect.runSync(toHttpResponse(error))
 

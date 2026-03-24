@@ -1,5 +1,5 @@
-import { unwrapEnvelopeEvolve, wrapEvents } from '@cqrs-micro/core'
 import { AggregateRepository, type EventStoreError } from '@cqrs-micro/command-model'
+import { unwrapEnvelopeEvolve, wrapEvents } from '@cqrs-micro/core'
 import { Data, Effect } from 'effect'
 
 interface CreateOptions<Command, State, Event, E> {

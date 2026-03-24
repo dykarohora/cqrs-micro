@@ -76,9 +76,5 @@ export const inventoryQueriesGroup = HttpApiGroup.make('inventoryQueries')
       .setUrlParams(AvailabilityParams)
       .addSuccess(Schema.Unknown),
   )
-  .add(
-    HttpApiEndpoint.get('listInventoryLedger', '/ledger')
-      .setUrlParams(LedgerParams)
-      .addSuccess(Schema.Unknown),
-  )
+  .add(HttpApiEndpoint.get('listInventoryLedger', '/ledger').setUrlParams(LedgerParams).addSuccess(Schema.Unknown))
   .prefix('/api/inventory')

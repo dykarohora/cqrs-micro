@@ -1,5 +1,5 @@
 import type { ReceivedMessage } from '@cqrs-micro/read-model'
-import { PubSub, type Message } from '@google-cloud/pubsub'
+import { type Message, PubSub } from '@google-cloud/pubsub'
 import { Config, type ConfigError, Effect, pipe, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
 import { UnsupportedMessageFormatError } from '../unsupported-message-format-error.js'
@@ -19,8 +19,7 @@ const toReceivedMessage = (message: Message): Effect.Effect<ReceivedMessage, Uns
   }).pipe(
     Effect.flatMap((event) => {
       const asString = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined)
-      const asNumber = (v: unknown): number | undefined =>
-        typeof v === 'number' && Number.isFinite(v) ? v : undefined
+      const asNumber = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
       const eventId = asString(event.eventId) ?? message.id
       const streamId = asString(event.streamId)
@@ -30,7 +29,9 @@ const toReceivedMessage = (message: Message): Effect.Effect<ReceivedMessage, Uns
 
       if (!eventId || !streamId || !eventType || streamVersion === undefined || payload === undefined) {
         return Effect.fail(
-          new UnsupportedMessageFormatError({ reason: 'eventId, streamId, streamVersion, eventType, payload are required' }),
+          new UnsupportedMessageFormatError({
+            reason: 'eventId, streamId, streamVersion, eventType, payload are required',
+          }),
         )
       }
 
@@ -56,10 +57,7 @@ const toReceivedMessage = (message: Message): Effect.Effect<ReceivedMessage, Uns
 
 // Pub/Sub Streaming Pull を Effect Stream に変換する
 // acquireRelease で subscription のライフサイクルを Stream に閉じ込める
-const openMessageStream = (
-  projectId: string,
-  subscriptionName: string,
-): Stream.Stream<Message, UnknownException> =>
+const openMessageStream = (projectId: string, subscriptionName: string): Stream.Stream<Message, UnknownException> =>
   pipe(
     Stream.acquireRelease(
       Effect.sync(() => new PubSub({ projectId }).subscription(subscriptionName)),
@@ -88,18 +86,26 @@ const handleMsg = (
   toReceivedMessage(message).pipe(
     Effect.flatMap((received) =>
       processMessage(received).pipe(
-        Effect.flatMap(() => Effect.sync(() => { message.ack() })),
+        Effect.flatMap(() =>
+          Effect.sync(() => {
+            message.ack()
+          }),
+        ),
         Effect.catchAll((error) => {
           if (received.attempts >= maxAttempts) {
             // dead-letter topic の設定があれば Pub/Sub 側で DLQ 転送される
             console.warn(
               `[pubsub] max attempts reached, acking to drop: eventId=${received.eventId} error=${toErrorString(error)}`,
             )
-            return Effect.sync(() => { message.ack() })
+            return Effect.sync(() => {
+              message.ack()
+            })
           }
-          return Effect.sync(() => { message.nack() })
+          return Effect.sync(() => {
+            message.nack()
+          })
         }),
-      )
+      ),
     ),
     Effect.catchAll((error) =>
       Effect.sync(() => {

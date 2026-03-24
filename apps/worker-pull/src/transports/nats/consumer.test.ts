@@ -26,12 +26,10 @@ const makeMockJsMsg = (data: object, deliveryCount = 1): JsMsg =>
     working: vi.fn(),
   }) as unknown as JsMsg
 
-const run = <A>(effect: Effect.Effect<A, UnsupportedMessageFormatError>): Promise<A> =>
-  Effect.runPromise(effect)
+const run = <A>(effect: Effect.Effect<A, UnsupportedMessageFormatError>): Promise<A> => Effect.runPromise(effect)
 
-const runFail = <A>(
-  effect: Effect.Effect<A, UnsupportedMessageFormatError>,
-): Promise<UnsupportedMessageFormatError> => Effect.runPromise(Effect.flip(effect))
+const runFail = <A>(effect: Effect.Effect<A, UnsupportedMessageFormatError>): Promise<UnsupportedMessageFormatError> =>
+  Effect.runPromise(Effect.flip(effect))
 
 describe('decodeJsMsg', () => {
   it('JetStreamEnvelope 形式をデコードできる', async () => {

@@ -29,22 +29,14 @@ export const CancelOrderBody = Schema.Struct({
 })
 
 export const ordersCommandsGroup = HttpApiGroup.make('ordersCommands')
-  .add(
-    HttpApiEndpoint.post('createOrder', '/')
-      .setPayload(CreateOrderBody)
-      .addSuccess(CommandResult),
-  )
+  .add(HttpApiEndpoint.post('createOrder', '/').setPayload(CreateOrderBody).addSuccess(CommandResult))
   .add(
     HttpApiEndpoint.post('addOrderLine')`/${idParam}/lines`
       .setHeaders(IfMatchRequired)
       .setPayload(AddLineBody)
       .addSuccess(CommandResult),
   )
-  .add(
-    HttpApiEndpoint.post('confirmOrder')`/${idParam}/confirm`
-      .setHeaders(IfMatchRequired)
-      .addSuccess(CommandResult),
-  )
+  .add(HttpApiEndpoint.post('confirmOrder')`/${idParam}/confirm`.setHeaders(IfMatchRequired).addSuccess(CommandResult))
   .add(
     HttpApiEndpoint.post('shipOrder')`/${idParam}/ship`
       .setHeaders(IfMatchRequired)
@@ -60,13 +52,6 @@ export const ordersCommandsGroup = HttpApiGroup.make('ordersCommands')
   .prefix('/api/orders')
 
 export const ordersQueriesGroup = HttpApiGroup.make('ordersQueries')
-  .add(
-    HttpApiEndpoint.get('getOrder')`/${idParam}`
-      .addSuccess(Schema.Unknown),
-  )
-  .add(
-    HttpApiEndpoint.get('listOrders', '/')
-      .setUrlParams(OrderListParams)
-      .addSuccess(Schema.Unknown),
-  )
+  .add(HttpApiEndpoint.get('getOrder')`/${idParam}`.addSuccess(Schema.Unknown))
+  .add(HttpApiEndpoint.get('listOrders', '/').setUrlParams(OrderListParams).addSuccess(Schema.Unknown))
   .prefix('/api/orders')

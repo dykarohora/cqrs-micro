@@ -18,7 +18,5 @@ export const ordersCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'ordersComm
 )
 
 export const ordersQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'ordersQueries', (handlers) =>
-  handlers
-    .handle('getOrder', getOrderHandler)
-    .handle('listOrders', listOrdersHandler),
+  handlers.handle('getOrder', getOrderHandler).handle('listOrders', listOrdersHandler),
 )

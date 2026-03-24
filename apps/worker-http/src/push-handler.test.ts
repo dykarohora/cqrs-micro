@@ -1,10 +1,12 @@
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
-import { decodePushEnvelope, InvalidPushEnvelopeError } from './push-handler.js'
+import { decodePushEnvelope } from './push-handler.js'
 
 const encode = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64')
 
-const makeValidEnvelope = (overrides?: Record<string, unknown>): {
+const makeValidEnvelope = (
+  overrides?: Record<string, unknown>,
+): {
   readonly message: {
     readonly messageId: string
     readonly publishTime: string

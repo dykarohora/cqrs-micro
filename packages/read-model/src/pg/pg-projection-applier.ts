@@ -1,11 +1,7 @@
 import type { DomainEvent } from '@cqrs-micro/core'
 import { SqlClient } from '@effect/sql'
 import { Data, Effect, Layer } from 'effect'
-import {
-  ProjectionApplier,
-  ProjectionApplierError,
-  ProjectionOrderError,
-} from '../projection-applier.js'
+import { ProjectionApplier, ProjectionApplierError, ProjectionOrderError } from '../projection-applier.js'
 import type { ReceivedMessage } from '../received-message.js'
 import type { Projector } from './projector.js'
 
@@ -17,10 +13,8 @@ class UnknownProjectorError extends Data.TaggedError('UnknownProjectorError')<{
   }
 }
 
-const selectProjector = (
-  projectors: readonly Projector[],
-  eventType: string,
-): Projector | undefined => projectors.find((p) => p.eventTypes.includes(eventType))
+const selectProjector = (projectors: readonly Projector[], eventType: string): Projector | undefined =>
+  projectors.find((p) => p.eventTypes.includes(eventType))
 
 const toProjectionApplierError = (e: unknown): ProjectionApplierError =>
   new ProjectionApplierError({ originalError: e instanceof Error ? e : new Error(String(e)) })
@@ -91,12 +85,12 @@ export const PgProjectionApplierLive = (
               }),
             )
             .pipe(
-              Effect.catchAll(
-                (e): Effect.Effect<never, ProjectionApplierError | ProjectionOrderError> => {
-                  if (e._tag === 'ProjectionOrderError') return Effect.fail(e)
-                  return Effect.fail(toProjectionApplierError(e))
-                },
-              ),
+              Effect.catchAll((e): Effect.Effect<never, ProjectionApplierError | ProjectionOrderError> => {
+                if (e._tag === 'ProjectionOrderError') {
+                  return Effect.fail(e)
+                }
+                return Effect.fail(toProjectionApplierError(e))
+              }),
             ),
       }
     }),

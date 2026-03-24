@@ -20,9 +20,7 @@ export const parseOrderId = (streamId: string): string => parseByPrefix(streamId
 
 export const parseInvoiceId = (streamId: string): string => parseByPrefix(streamId, 'Invoice-')
 
-export const parseInventoryParts = (
-  streamId: string,
-): { readonly warehouseId: string; readonly productId: string } => {
+export const parseInventoryParts = (streamId: string): { readonly warehouseId: string; readonly productId: string } => {
   const rest = parseByPrefix(streamId, 'Inventory-')
   const firstDash = rest.indexOf('-')
   if (firstDash <= 0 || firstDash === rest.length - 1) {

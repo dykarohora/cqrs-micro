@@ -1,5 +1,5 @@
-import { HttpApiEndpoint, HttpApiGroup } from '@effect/platform'
 import { InvoiceEvents } from '@cqrs-micro/core'
+import { HttpApiEndpoint, HttpApiGroup } from '@effect/platform'
 import { Schema } from 'effect'
 import { CommandResult, IfMatchRequired, idParam } from './common.js'
 
@@ -26,11 +26,7 @@ export const VoidInvoiceBody = Schema.Struct({
 })
 
 export const invoicesCommandsGroup = HttpApiGroup.make('invoicesCommands')
-  .add(
-    HttpApiEndpoint.post('issueInvoice', '/')
-      .setPayload(IssueInvoiceBody)
-      .addSuccess(CommandResult),
-  )
+  .add(HttpApiEndpoint.post('issueInvoice', '/').setPayload(IssueInvoiceBody).addSuccess(CommandResult))
   .add(
     HttpApiEndpoint.post('payInvoice')`/${idParam}/pay`
       .setHeaders(IfMatchRequired)
@@ -46,13 +42,6 @@ export const invoicesCommandsGroup = HttpApiGroup.make('invoicesCommands')
   .prefix('/api/invoices')
 
 export const invoicesQueriesGroup = HttpApiGroup.make('invoicesQueries')
-  .add(
-    HttpApiEndpoint.get('getInvoice')`/${idParam}`
-      .addSuccess(Schema.Unknown),
-  )
-  .add(
-    HttpApiEndpoint.get('listInvoices', '/')
-      .setUrlParams(InvoiceListParams)
-      .addSuccess(Schema.Unknown),
-  )
+  .add(HttpApiEndpoint.get('getInvoice')`/${idParam}`.addSuccess(Schema.Unknown))
+  .add(HttpApiEndpoint.get('listInvoices', '/').setUrlParams(InvoiceListParams).addSuccess(Schema.Unknown))
   .prefix('/api/invoices')

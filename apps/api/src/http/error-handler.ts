@@ -1,11 +1,12 @@
 import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
-import { Effect } from 'effect'
 
 const errorTag = (e: unknown): string | undefined =>
   typeof e === 'object' && e !== null && '_tag' in e ? (e as { _tag: string })._tag : undefined
 
 const errorMessage = (e: unknown): string => {
-  if (typeof e === 'object' && e !== null && 'message' in e) return String((e as { message: string }).message)
+  if (typeof e === 'object' && e !== null && 'message' in e) {
+    return String((e as { message: string }).message)
+  }
   return 'Internal Server Error'
 }
 

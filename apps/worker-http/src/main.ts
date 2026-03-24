@@ -1,12 +1,4 @@
-import { Config, Effect, Layer } from 'effect'
 import { createServer } from 'node:http'
-import * as HttpRouter from '@effect/platform/HttpRouter'
-import * as HttpServer from '@effect/platform/HttpServer'
-import * as HttpServerRequest from '@effect/platform/HttpServerRequest'
-import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
-import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
-import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
-import { NodeRuntime } from '@effect/platform-node'
 import {
   inventoryProjector,
   invoiceProjector,
@@ -15,6 +7,14 @@ import {
   PgProjectionApplierLive,
   ProjectionApplier,
 } from '@cqrs-micro/read-model'
+import * as HttpMiddleware from '@effect/platform/HttpMiddleware'
+import * as HttpRouter from '@effect/platform/HttpRouter'
+import * as HttpServer from '@effect/platform/HttpServer'
+import * as HttpServerRequest from '@effect/platform/HttpServerRequest'
+import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
+import { NodeRuntime } from '@effect/platform-node'
+import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
+import { Config, Effect, Layer } from 'effect'
 import { decodePushEnvelope } from './push-handler.js'
 
 const projectors = [orderProjector, invoiceProjector, inventoryProjector] as const
@@ -59,10 +59,9 @@ const routes = HttpRouter.empty.pipe(
   ),
 )
 
-const ServerLive = NodeHttpServer.layerConfig(
-  (): ReturnType<typeof createServer> => createServer(),
-  { port: Config.number('PORT').pipe(Config.withDefault(3001)) },
-)
+const ServerLive = NodeHttpServer.layerConfig((): ReturnType<typeof createServer> => createServer(), {
+  port: Config.number('PORT').pipe(Config.withDefault(3001)),
+})
 
 const ProjectionApplierLayer = PgProjectionApplierLive([...projectors]).pipe(Layer.provide(PgClientLive))
 

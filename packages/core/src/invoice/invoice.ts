@@ -1,10 +1,9 @@
 import { Effect } from 'effect'
 import type { InvoiceCommand } from './commands.js'
-import type { InvoiceEvent } from './events.js'
-import type { InvoiceLine } from './events.js'
-import { InvoiceIssued, InvoicePaid, InvoiceVoided } from './events.js'
-import { InvoiceNotIssuedError, PaymentAmountMismatchError, InvoiceAlreadyIssuedError } from './errors.js'
 import type { InvoiceError } from './errors.js'
+import { InvoiceAlreadyIssuedError, InvoiceNotIssuedError, PaymentAmountMismatchError } from './errors.js'
+import type { InvoiceEvent, InvoiceLine } from './events.js'
+import { InvoiceIssued, InvoicePaid, InvoiceVoided } from './events.js'
 
 /** 請求書の状態種別。 */
 export type InvoiceStatus = 'Initial' | 'Issued' | 'Paid' | 'Voided'
@@ -49,10 +48,7 @@ export const decide = (
       if (state.status !== 'Initial') {
         return Effect.fail(new InvoiceAlreadyIssuedError({ invoiceId: state.id }))
       }
-      const totalAmount = command.lines.reduce<number>(
-        (sum, line) => sum + line.quantity * line.unitPrice,
-        0,
-      )
+      const totalAmount = command.lines.reduce<number>((sum, line) => sum + line.quantity * line.unitPrice, 0)
       return Effect.succeed([
         new InvoiceIssued({
           invoiceId: command.invoiceId,

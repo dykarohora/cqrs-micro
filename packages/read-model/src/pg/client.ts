@@ -6,8 +6,5 @@ export const PgClientLive = PgClient.layerConfig({
   port: Config.number('PG_PORT').pipe(Config.withDefault(5432)),
   database: Config.string('PG_DATABASE').pipe(Config.withDefault('cqrs_micro')),
   username: Config.string('PG_USER').pipe(Config.withDefault('postgres')),
-  password: Config.map(
-    Config.string('PG_PASSWORD').pipe(Config.withDefault('postgres')),
-    Redacted.make,
-  ),
+  password: Config.map(Config.string('PG_PASSWORD').pipe(Config.withDefault('postgres')), Redacted.make),
 })

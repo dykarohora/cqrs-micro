@@ -1,5 +1,5 @@
 import { CqrsApi } from '@cqrs-micro/contracts'
-import { forOrder, Order, OrderCommands, generateId } from '@cqrs-micro/core'
+import { forOrder, generateId, Order, OrderCommands } from '@cqrs-micro/core'
 import { HttpApiBuilder } from '@effect/platform'
 import { Effect } from 'effect'
 import { executeUpdate } from '../../command-handler.js'

@@ -17,10 +17,6 @@ export const getInvoiceHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQuerie
     const invoice = invoices[0]
     const lines = yield* sql`SELECT * FROM read_model.invoice_lines WHERE invoice_id = ${path.id} ORDER BY id`
     const version = invoice.version as number
-    return yield* jsonResponse(
-      { ...invoice, lines },
-      200,
-      Headers.fromInput({ etag: etagHeader(version) }),
-    )
+    return yield* jsonResponse({ ...invoice, lines }, 200, Headers.fromInput({ etag: etagHeader(version) }))
   }).pipe(Effect.catchAll(handleError)),
 )

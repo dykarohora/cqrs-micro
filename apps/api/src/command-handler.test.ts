@@ -1,22 +1,18 @@
+import { AggregateRepository } from '@cqrs-micro/command-model'
+import { AggregateNotFoundError } from '@cqrs-micro/core'
 import { Effect, Exit, Layer } from 'effect'
 import { describe, expect, it } from 'vitest'
-import { AggregateNotFoundError } from '@cqrs-micro/core'
-import { AggregateRepository } from '@cqrs-micro/command-model'
-import { executeCreate, executeUpdate, executeUpsert, loadOrInit } from './command-handler.js'
-import { PreconditionFailedError } from './command-handler.js'
+import { executeCreate, executeUpdate, executeUpsert, loadOrInit, PreconditionFailedError } from './command-handler.js'
 
-const makeRepoMock = (opts: {
-  loadVersion?: number
-  loadError?: AggregateNotFoundError
-  saveResult?: { newVersion: number }
-} = {}) =>
+const makeRepoMock = (
+  opts: { loadVersion?: number; loadError?: AggregateNotFoundError; saveResult?: { newVersion: number } } = {},
+) =>
   Layer.succeed(AggregateRepository, {
     load: <State, Event>(_streamId: string, initialState: State, _evolve: (state: State, event: Event) => State) =>
       opts.loadError
         ? Effect.fail(opts.loadError)
         : Effect.succeed({ state: initialState, version: opts.loadVersion ?? 1 }),
-    save: (_streamId, _events, _expectedVersion) =>
-      Effect.succeed(opts.saveResult ?? { newVersion: 2 }),
+    save: (_streamId, _events, _expectedVersion) => Effect.succeed(opts.saveResult ?? { newVersion: 2 }),
   })
 
 describe('executeCreate', () => {
@@ -148,9 +144,7 @@ describe('loadOrInit', () => {
   it('集約が存在すれば load した状態を返す', async (): Promise<void> => {
     const layer = makeRepoMock({ loadVersion: 2 })
 
-    const result = await Effect.runPromise(
-      loadOrInit('Inv-1', { qty: 0 }, (s, _e) => s).pipe(Effect.provide(layer)),
-    )
+    const result = await Effect.runPromise(loadOrInit('Inv-1', { qty: 0 }, (s, _e) => s).pipe(Effect.provide(layer)))
 
     expect(result.state).toEqual({ qty: 0 })
     expect(result.version).toBe(2)
@@ -161,9 +155,7 @@ describe('loadOrInit', () => {
       loadError: new AggregateNotFoundError({ streamId: 'Inv-1' }),
     })
 
-    const result = await Effect.runPromise(
-      loadOrInit('Inv-1', { qty: 0 }, (s, _e) => s).pipe(Effect.provide(layer)),
-    )
+    const result = await Effect.runPromise(loadOrInit('Inv-1', { qty: 0 }, (s, _e) => s).pipe(Effect.provide(layer)))
 
     expect(result.state).toEqual({ qty: 0 })
     expect(result.version).toBe(0)

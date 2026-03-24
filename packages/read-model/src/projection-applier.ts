@@ -1,13 +1,11 @@
-import { Context, Data, Effect } from 'effect'
+import { Context, Data, type Effect } from 'effect'
 import type { ReceivedMessage } from './received-message.js'
 
 export class ProjectionApplierError extends Data.TaggedError('ProjectionApplierError')<{
   readonly originalError: unknown
 }> {
   get message(): string {
-    return this.originalError instanceof Error
-      ? this.originalError.message
-      : String(this.originalError)
+    return this.originalError instanceof Error ? this.originalError.message : String(this.originalError)
   }
 }
 
@@ -22,9 +20,7 @@ export class ProjectionOrderError extends Data.TaggedError('ProjectionOrderError
 }
 
 export interface ProjectionApplierService {
-  readonly apply: (
-    message: ReceivedMessage,
-  ) => Effect.Effect<void, ProjectionApplierError | ProjectionOrderError>
+  readonly apply: (message: ReceivedMessage) => Effect.Effect<void, ProjectionApplierError | ProjectionOrderError>
 }
 
 export class ProjectionApplier extends Context.Tag('ProjectionApplier')<

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fold } from '../shared/decider.js'
 import { Issue, Pay, Void } from './commands.js'
 import { InvoiceIssued, InvoicePaid, InvoiceVoided } from './events.js'
-import { decide, evolve, initialState, type InvoiceState } from './invoice.js'
+import { decide, evolve, type InvoiceState, initialState } from './invoice.js'
 
 const invoiceId = 'inv-1'
 const orderId = 'o-1'
@@ -14,9 +14,7 @@ type InvoiceLine = { readonly description: string; readonly quantity: number; re
 type NonEmptyLines = readonly [InvoiceLine, ...InvoiceLine[]]
 
 const issuedInvoice = (
-  lines: ReadonlyArray<InvoiceLine> = [
-    { description: 'Widget x2', quantity: 2, unitPrice: 1000 },
-  ],
+  lines: readonly InvoiceLine[] = [{ description: 'Widget x2', quantity: 2, unitPrice: 1000 }],
 ): InvoiceState =>
   fold(initialState, evolve, [
     new InvoiceIssued({
@@ -78,8 +76,13 @@ describe('Invoice decide', () => {
       },
     ]
 
-    it.each(issueCases)('初期状態から InvoiceIssued が生成される (total=$expectedTotal)', ({ lines, expectedTotal }) => {
-      const events = Effect.runSync(decide(new Issue({ invoiceId, orderId, invoiceNumber, lines, currency, dueDate }), initialState))
+    it.each(issueCases)('初期状態から InvoiceIssued が生成される (total=$expectedTotal)', ({
+      lines,
+      expectedTotal,
+    }) => {
+      const events = Effect.runSync(
+        decide(new Issue({ invoiceId, orderId, invoiceNumber, lines, currency, dueDate }), initialState),
+      )
       expect(events).toHaveLength(1)
       expect(events[0]._tag).toBe('InvoiceIssued')
       if (events[0]._tag !== 'InvoiceIssued') {
@@ -97,11 +100,23 @@ describe('Invoice decide', () => {
     it('発行済み状態では InvoiceAlreadyIssuedError で失敗する', () => {
       expect.assertions(1)
       Effect.runSync(
-        decide(new Issue({ invoiceId, orderId, invoiceNumber, lines: [{ description: 'X', quantity: 1, unitPrice: 100 }], currency, dueDate }), issuedInvoice()).pipe(
-          Effect.catchTag('InvoiceAlreadyIssuedError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.invoiceId).toBe(invoiceId)
-            }),
+        decide(
+          new Issue({
+            invoiceId,
+            orderId,
+            invoiceNumber,
+            lines: [{ description: 'X', quantity: 1, unitPrice: 100 }],
+            currency,
+            dueDate,
+          }),
+          issuedInvoice(),
+        ).pipe(
+          Effect.catchTag(
+            'InvoiceAlreadyIssuedError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.invoiceId).toBe(invoiceId)
+              }),
           ),
         ),
       )
@@ -124,11 +139,13 @@ describe('Invoice decide', () => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Pay({ amount }), issuedInvoice()).pipe(
-          Effect.catchTag('PaymentAmountMismatchError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.expected).toBe(2000)
-              expect(error.actual).toBe(amount)
-            }),
+          Effect.catchTag(
+            'PaymentAmountMismatchError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.expected).toBe(2000)
+                expect(error.actual).toBe(amount)
+              }),
           ),
         ),
       )
@@ -141,11 +158,13 @@ describe('Invoice decide', () => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Pay({ amount: 2000 }), state).pipe(
-          Effect.catchTag('InvoiceNotIssuedError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.status).toBe(state.status)
-              expect(error.action).toBe('pay')
-            }),
+          Effect.catchTag(
+            'InvoiceNotIssuedError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.status).toBe(state.status)
+                expect(error.action).toBe('pay')
+              }),
           ),
         ),
       )
@@ -172,11 +191,13 @@ describe('Invoice decide', () => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Void({ reason: '取消' }), state).pipe(
-          Effect.catchTag('InvoiceNotIssuedError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.status).toBe(state.status)
-              expect(error.action).toBe('void')
-            }),
+          Effect.catchTag(
+            'InvoiceNotIssuedError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.status).toBe(state.status)
+                expect(error.action).toBe('void')
+              }),
           ),
         ),
       )

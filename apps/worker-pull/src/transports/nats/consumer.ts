@@ -43,7 +43,9 @@ const isDebeziumEnvelope = Schema.is(DebeziumEnvelopeSchema)
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 const parseJsonIfString = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value
+  if (typeof value !== 'string') {
+    return value
+  }
   try {
     return JSON.parse(value) as unknown
   } catch {
@@ -87,9 +89,15 @@ export const decodeJsMsg = (msg: JsMsg): Effect.Effect<ReceivedMessage, Unsuppor
     catch: (e) => new UnsupportedMessageFormatError({ reason: `JSON parse failed: ${String(e)}` }),
   }).pipe(
     Effect.flatMap((parsed) => {
-      if (isJetStreamEnvelope(parsed)) return Effect.succeed(fromJetStreamEnvelope(parsed, msg))
-      if (isEventRecord(parsed)) return Effect.succeed(fromEventRecord(parsed, msg))
-      if (isDebeziumEnvelope(parsed)) return Effect.succeed(fromEventRecord(parsed.payload, msg))
+      if (isJetStreamEnvelope(parsed)) {
+        return Effect.succeed(fromJetStreamEnvelope(parsed, msg))
+      }
+      if (isEventRecord(parsed)) {
+        return Effect.succeed(fromEventRecord(parsed, msg))
+      }
+      if (isDebeziumEnvelope(parsed)) {
+        return Effect.succeed(fromEventRecord(parsed.payload, msg))
+      }
       return Effect.fail(
         new UnsupportedMessageFormatError({
           reason: 'no matching schema (JetStreamEnvelope / EventRecord / DebeziumEnvelope)',

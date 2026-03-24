@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fold } from '../shared/decider.js'
-import { OrderCreated, OrderLineAdded, OrderConfirmed, OrderShipped, OrderCancelled } from './events.js'
+import { OrderCancelled, OrderConfirmed, OrderCreated, OrderLineAdded, OrderShipped } from './events.js'
 import { evolve, initialState } from './order.js'
 
 describe('Order evolve', () => {
@@ -10,10 +10,7 @@ describe('Order evolve', () => {
   })
 
   it('OrderCreated で Draft になる', () => {
-    const state = evolve(
-      initialState,
-      new OrderCreated({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }),
-    )
+    const state = evolve(initialState, new OrderCreated({ orderId: 'o-1', customerId: 'c-1', orderNumber: 'ORD-001' }))
     expect(state.id).toBe('o-1')
     expect(state.customerId).toBe('c-1')
     expect(state.orderNumber).toBe('ORD-001')

@@ -1,8 +1,8 @@
 import type { ConcurrencyError, DomainEvent } from '@cqrs-micro/core'
 import { AggregateNotFoundError } from '@cqrs-micro/core'
 import { Context, Effect, Layer } from 'effect'
-import type { EventStoreError } from './event-store-error.js'
 import { EventStore } from './event-store.js'
+import type { EventStoreError } from './event-store-error.js'
 
 export interface AggregateRepositoryService {
   readonly load: <State, E>(

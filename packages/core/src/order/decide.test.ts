@@ -10,7 +10,8 @@ const customerId = 'c-1'
 const orderNumber = 'ORD-001'
 const trackingNumber = 'TRACK-001'
 
-const draftOrder = (): OrderState => fold(initialState, evolve, [new OrderCreated({ orderId, customerId, orderNumber })])
+const draftOrder = (): OrderState =>
+  fold(initialState, evolve, [new OrderCreated({ orderId, customerId, orderNumber })])
 
 const draftOrderWithLine = (quantity = 2, unitPrice = 1000): OrderState =>
   fold(initialState, evolve, [
@@ -57,10 +58,12 @@ describe('Order decide', () => {
       expect.assertions(1)
       Effect.runSync(
         decide(new CreateOrder({ orderId, customerId, orderNumber }), draftOrder()).pipe(
-          Effect.catchTag('OrderAlreadyCreatedError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.orderId).toBe(orderId)
-            }),
+          Effect.catchTag(
+            'OrderAlreadyCreatedError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.orderId).toBe(orderId)
+              }),
           ),
         ),
       )
@@ -96,12 +99,17 @@ describe('Order decide', () => {
     ])('Draft以外(%s)では OrderNotDraftError で失敗する', ({ state, status }) => {
       expect.assertions(2)
       Effect.runSync(
-        decide(new AddLine({ lineId: 'l-2', productId: 'p-2', productName: 'Gadget', quantity: 1, unitPrice: 500 }), state).pipe(
-          Effect.catchTag('OrderNotDraftError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.status).toBe(status)
-              expect(error.action).toBe('addLine')
-            }),
+        decide(
+          new AddLine({ lineId: 'l-2', productId: 'p-2', productName: 'Gadget', quantity: 1, unitPrice: 500 }),
+          state,
+        ).pipe(
+          Effect.catchTag(
+            'OrderNotDraftError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.status).toBe(status)
+                expect(error.action).toBe('addLine')
+              }),
           ),
         ),
       )
@@ -123,10 +131,12 @@ describe('Order decide', () => {
       expect.assertions(1)
       Effect.runSync(
         decide(new Confirm({}), draftOrder()).pipe(
-          Effect.catchTag('NoLinesError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error._tag).toBe('NoLinesError')
-            }),
+          Effect.catchTag(
+            'NoLinesError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error._tag).toBe('NoLinesError')
+              }),
           ),
         ),
       )
@@ -136,11 +146,13 @@ describe('Order decide', () => {
       expect.assertions(2)
       Effect.runSync(
         decide(new Confirm({}), confirmedOrder()).pipe(
-          Effect.catchTag('OrderNotDraftError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.status).toBe('Confirmed')
-              expect(error.action).toBe('confirm')
-            }),
+          Effect.catchTag(
+            'OrderNotDraftError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.status).toBe('Confirmed')
+                expect(error.action).toBe('confirm')
+              }),
           ),
         ),
       )
@@ -166,10 +178,12 @@ describe('Order decide', () => {
       expect.assertions(1)
       Effect.runSync(
         decide(new Ship({ trackingNumber }), state).pipe(
-          Effect.catchTag('OrderNotConfirmedError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.status).toBe(status)
-            }),
+          Effect.catchTag(
+            'OrderNotConfirmedError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.status).toBe(status)
+              }),
           ),
         ),
       )
@@ -198,10 +212,12 @@ describe('Order decide', () => {
       expect.assertions(1)
       Effect.runSync(
         decide(new Cancel({ reason: '返品' }), state).pipe(
-          Effect.catchTag('OrderNotCancellableError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.status).toBe(status)
-            }),
+          Effect.catchTag(
+            'OrderNotCancellableError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.status).toBe(status)
+              }),
           ),
         ),
       )

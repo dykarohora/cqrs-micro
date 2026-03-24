@@ -1,6 +1,6 @@
-import { describe, expect, it, beforeAll, afterAll } from 'vitest'
-import { Client as PgClient } from 'pg'
 import { connect, type NatsConnection } from '@nats-io/transport-node'
+import { Client as PgClient } from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const runE2E = process.env.RUN_E2E === '1'
 const describeE2E = runE2E ? describe : describe.skip
@@ -40,7 +40,9 @@ const sleep = (ms: number): Promise<void> =>
 const waitUntil = async (condition: () => Promise<boolean>, timeoutMs = 15000): Promise<void> => {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
-    if (await condition()) return
+    if (await condition()) {
+      return
+    }
     await sleep(300)
   }
   throw new Error(`timeout waiting for condition (${timeoutMs}ms)`)
@@ -144,7 +146,9 @@ describeE2E('Phase6 E2E', (): void => {
 
     await waitUntil(async (): Promise<boolean> => {
       const queryRes = await fetch(`${apiBase}/api/orders/${orderId}`)
-      if (queryRes.status !== 200) return false
+      if (queryRes.status !== 200) {
+        return false
+      }
       const queryJson = await parseJson<{ status: string; version: number }>(queryRes)
       return queryJson.status === 'Shipped' && queryJson.version >= 4
     })
@@ -187,7 +191,7 @@ describeE2E('Phase6 E2E', (): void => {
 
     await waitUntil(async (): Promise<boolean> => {
       const rows = await pg.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM processed_events WHERE event_id = $1`,
+        'SELECT COUNT(*)::text AS count FROM processed_events WHERE event_id = $1',
         [eventId],
       )
       return Number(rows.rows[0]?.count ?? 0) === 1

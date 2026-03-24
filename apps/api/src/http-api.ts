@@ -1,5 +1,5 @@
-import { HttpApi, HttpApiBuilder } from '@effect/platform'
 import { CqrsApi } from '@cqrs-micro/contracts'
+import { type HttpApi, HttpApiBuilder } from '@effect/platform'
 import { Layer } from 'effect'
 import { inventoryCommandsGroupLive, inventoryQueriesGroupLive } from './http-api-handlers/inventory.js'
 import { invoicesCommandsGroupLive, invoicesQueriesGroupLive } from './http-api-handlers/invoices.js'

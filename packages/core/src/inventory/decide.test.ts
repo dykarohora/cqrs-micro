@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fold } from '../shared/decider.js'
 import { ReceiveStock, Release, Reserve, ShipStock } from './commands.js'
 import { StockReceived, StockReserved } from './events.js'
-import { decide, evolve, initialState, type InventoryState } from './inventory.js'
+import { decide, evolve, type InventoryState, initialState } from './inventory.js'
 
 const warehouseId = 'wh-01'
 const productId = 'prod-01'
@@ -70,11 +70,13 @@ describe('Inventory decide', () => {
       const state = stateWithReservation(onHand, reserved)
       Effect.runSync(
         decide(new Reserve({ orderId, quantity: request }), state).pipe(
-          Effect.catchTag('InsufficientStockError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.available).toBe(availableQuantity)
-              expect(error.requested).toBe(request)
-            }),
+          Effect.catchTag(
+            'InsufficientStockError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.available).toBe(availableQuantity)
+                expect(error.requested).toBe(request)
+              }),
           ),
         ),
       )
@@ -85,11 +87,13 @@ describe('Inventory decide', () => {
       const state = stateWithReservation(100, 90)
       Effect.runSync(
         decide(new Reserve({ orderId: 'order-02', quantity: 20 }), state).pipe(
-          Effect.catchTag('InsufficientStockError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.available).toBe(10)
-              expect(error.requested).toBe(20)
-            }),
+          Effect.catchTag(
+            'InsufficientStockError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.available).toBe(10)
+                expect(error.requested).toBe(20)
+              }),
           ),
         ),
       )
@@ -121,11 +125,13 @@ describe('Inventory decide', () => {
       const state = stateWithReservation(100, reserved)
       Effect.runSync(
         decide(new Release({ orderId, quantity: request, reason: '補正' }), state).pipe(
-          Effect.catchTag('ReleaseExceedsReservedError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.reserved).toBe(reserved)
-              expect(error.requested).toBe(request)
-            }),
+          Effect.catchTag(
+            'ReleaseExceedsReservedError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.reserved).toBe(reserved)
+                expect(error.requested).toBe(request)
+              }),
           ),
         ),
       )
@@ -156,11 +162,13 @@ describe('Inventory decide', () => {
       const state = stateWithReservation(100, reserved)
       Effect.runSync(
         decide(new ShipStock({ orderId, quantity: request }), state).pipe(
-          Effect.catchTag('ShipExceedsReservedError', (error): Effect.Effect<void, never, never> =>
-            Effect.sync((): void => {
-              expect(error.reserved).toBe(reserved)
-              expect(error.requested).toBe(request)
-            }),
+          Effect.catchTag(
+            'ShipExceedsReservedError',
+            (error): Effect.Effect<void, never, never> =>
+              Effect.sync((): void => {
+                expect(error.reserved).toBe(reserved)
+                expect(error.requested).toBe(request)
+              }),
           ),
         ),
       )

@@ -17,10 +17,6 @@ export const getOrderHandler = HttpApiBuilder.handler(CqrsApi, 'ordersQueries', 
     const order = orders[0]
     const lines = yield* sql`SELECT * FROM read_model.order_lines WHERE order_id = ${path.id} ORDER BY id`
     const version = order.version as number
-    return yield* jsonResponse(
-      { ...order, lines },
-      200,
-      Headers.fromInput({ etag: etagHeader(version) }),
-    )
+    return yield* jsonResponse({ ...order, lines }, 200, Headers.fromInput({ etag: etagHeader(version) }))
   }).pipe(Effect.catchAll(handleError)),
 )

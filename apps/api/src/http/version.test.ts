@@ -2,10 +2,10 @@ import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import {
   etagHeader,
-  VersionRequiredError,
   InvalidIfMatchError,
   parseIfMatchHeader,
   requireIfMatchHeader,
+  VersionRequiredError,
 } from './version.js'
 
 describe('etagHeader', () => {

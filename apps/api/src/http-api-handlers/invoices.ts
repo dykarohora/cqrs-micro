@@ -14,7 +14,5 @@ export const invoicesCommandsGroupLive = HttpApiBuilder.group(CqrsApi, 'invoices
 )
 
 export const invoicesQueriesGroupLive = HttpApiBuilder.group(CqrsApi, 'invoicesQueries', (handlers) =>
-  handlers
-    .handle('getInvoice', getInvoiceHandler)
-    .handle('listInvoices', listInvoicesHandler),
+  handlers.handle('getInvoice', getInvoiceHandler).handle('listInvoices', listInvoicesHandler),
 )

@@ -1,12 +1,13 @@
 import * as Headers from '@effect/platform/Headers'
-import * as HttpBody from '@effect/platform/HttpBody'
+import type * as HttpBody from '@effect/platform/HttpBody'
 import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
-import { Effect } from 'effect'
+import type { Effect } from 'effect'
 import { etagHeader } from '../http/version.js'
 
-export const commandResultResponse = (
-  result: { streamId: string; version: number },
-): Effect.Effect<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError> =>
+export const commandResultResponse = (result: {
+  streamId: string
+  version: number
+}): Effect.Effect<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError> =>
   HttpServerResponse.json(
     { streamId: result.streamId, version: result.version },
     { status: 201, headers: Headers.fromInput({ etag: etagHeader(result.version) }) },
@@ -17,7 +18,4 @@ export const jsonResponse = <T>(
   status = 200,
   headers?: Headers.Input,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError> =>
-  HttpServerResponse.json(
-    body,
-    headers ? { status, headers } : { status },
-  )
+  HttpServerResponse.json(body, headers ? { status, headers } : { status })

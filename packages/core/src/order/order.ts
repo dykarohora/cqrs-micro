@@ -1,15 +1,15 @@
 import { Effect } from 'effect'
 import type { OrderCommand } from './commands.js'
-import type { OrderEvent } from './events.js'
-import { OrderCreated, OrderLineAdded, OrderConfirmed, OrderShipped, OrderCancelled } from './events.js'
+import type { OrderError } from './errors.js'
 import {
-  OrderNotDraftError,
-  OrderNotConfirmedError,
-  OrderNotCancellableError,
   NoLinesError,
   OrderAlreadyCreatedError,
+  OrderNotCancellableError,
+  OrderNotConfirmedError,
+  OrderNotDraftError,
 } from './errors.js'
-import type { OrderError } from './errors.js'
+import type { OrderEvent } from './events.js'
+import { OrderCancelled, OrderConfirmed, OrderCreated, OrderLineAdded, OrderShipped } from './events.js'
 
 /** 注文の状態種別。 */
 export type OrderStatus = 'Initial' | 'Draft' | 'Confirmed' | 'Shipped' | 'Cancelled'
@@ -58,7 +58,13 @@ export const decide = (command: OrderCommand, state: OrderState): Effect.Effect<
       if (state.status !== 'Initial') {
         return Effect.fail(new OrderAlreadyCreatedError({ orderId: state.id }))
       }
-      return Effect.succeed([new OrderCreated({ orderId: command.orderId, customerId: command.customerId, orderNumber: command.orderNumber })])
+      return Effect.succeed([
+        new OrderCreated({
+          orderId: command.orderId,
+          customerId: command.customerId,
+          orderNumber: command.orderNumber,
+        }),
+      ])
     case 'AddLine':
       if (state.status !== 'Draft') {
         return Effect.fail(new OrderNotDraftError({ status: state.status, action: 'addLine' }))

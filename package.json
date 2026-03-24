@@ -19,6 +19,7 @@
     "docker:build:worker-http": "docker build -f docker/Dockerfile.worker-http -t cqrs-micro-worker-http:latest .",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
+    "fix": "biome check --write .",
     "lint": "biome check .",
     "format": "biome format --write ."
   }
