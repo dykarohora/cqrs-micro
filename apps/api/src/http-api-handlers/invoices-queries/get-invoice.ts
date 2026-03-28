@@ -1,22 +1,44 @@
-import { CqrsApi } from '@cqrs-micro/contracts'
+import { CqrsApi, InvoiceLine, InvoiceSummary, NotFoundError } from '@cqrs-micro/contracts'
 import { HttpApiBuilder } from '@effect/platform'
 import * as Headers from '@effect/platform/Headers'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { Effect } from 'effect'
-import { handleError } from '../../http/error-handler.js'
+import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
+import { SqlClient, SqlSchema } from '@effect/sql'
+import { Effect, Option, Schema } from 'effect'
 import { etagHeader } from '../../http/version.js'
-import { jsonResponse } from '../common.js'
 
 export const getInvoiceHandler = HttpApiBuilder.handler(CqrsApi, 'invoicesQueries', 'getInvoice', ({ path }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
-    const invoices = yield* sql`SELECT * FROM read_model.invoices WHERE id = ${path.id}`
-    if (invoices.length === 0) {
-      return yield* jsonResponse({ error: 'Not Found' }, 404)
+
+    const queryInvoice = SqlSchema.findOne({
+      Request: Schema.Struct({ id: Schema.String }),
+      Result: InvoiceSummary,
+      execute: ({ id }) => sql`SELECT * FROM read_model.invoices WHERE id = ${id}`,
+    })
+
+    const queryLines = SqlSchema.findAll({
+      Request: Schema.Struct({ invoiceId: Schema.String }),
+      Result: InvoiceLine,
+      execute: ({ invoiceId }) =>
+        sql`SELECT * FROM read_model.invoice_lines WHERE invoice_id = ${invoiceId} ORDER BY id`,
+    })
+
+    const maybeInvoice = yield* queryInvoice({ id: path.id })
+    if (Option.isNone(maybeInvoice)) {
+      return yield* Effect.fail(new NotFoundError())
     }
-    const invoice = invoices[0]
-    const lines = yield* sql`SELECT * FROM read_model.invoice_lines WHERE invoice_id = ${path.id} ORDER BY id`
-    const version = invoice.version as number
-    return yield* jsonResponse({ ...invoice, lines }, 200, Headers.fromInput({ etag: etagHeader(version) }))
-  }).pipe(Effect.catchAll(handleError)),
+    const invoice = maybeInvoice.value
+    const lines = yield* queryLines({ invoiceId: path.id })
+    return yield* HttpServerResponse.json(
+      { ...invoice, lines },
+      {
+        status: 200,
+        headers: Headers.fromInput({ etag: etagHeader(invoice.version) }),
+      },
+    )
+  }).pipe(
+    Effect.catchTag('SqlError', (e) => Effect.die(e)),
+    Effect.catchTag('ParseError', (e) => Effect.die(e)),
+    Effect.catchTag('HttpBodyError', (e) => Effect.die(e)),
+  ),
 )

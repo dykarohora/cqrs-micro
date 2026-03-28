@@ -1,22 +1,43 @@
-import { CqrsApi } from '@cqrs-micro/contracts'
+import { CqrsApi, NotFoundError, OrderLine, OrderSummary } from '@cqrs-micro/contracts'
 import { HttpApiBuilder } from '@effect/platform'
 import * as Headers from '@effect/platform/Headers'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { Effect } from 'effect'
-import { handleError } from '../../http/error-handler.js'
+import * as HttpServerResponse from '@effect/platform/HttpServerResponse'
+import { SqlClient, SqlSchema } from '@effect/sql'
+import { Effect, Option, Schema } from 'effect'
 import { etagHeader } from '../../http/version.js'
-import { jsonResponse } from '../common.js'
 
 export const getOrderHandler = HttpApiBuilder.handler(CqrsApi, 'ordersQueries', 'getOrder', ({ path }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
-    const orders = yield* sql`SELECT * FROM read_model.orders WHERE id = ${path.id}`
-    if (orders.length === 0) {
-      return yield* jsonResponse({ error: 'Not Found' }, 404)
+
+    const queryOrder = SqlSchema.findOne({
+      Request: Schema.Struct({ id: Schema.String }),
+      Result: OrderSummary,
+      execute: ({ id }) => sql`SELECT * FROM read_model.orders WHERE id = ${id}`,
+    })
+
+    const queryLines = SqlSchema.findAll({
+      Request: Schema.Struct({ orderId: Schema.String }),
+      Result: OrderLine,
+      execute: ({ orderId }) => sql`SELECT * FROM read_model.order_lines WHERE order_id = ${orderId} ORDER BY id`,
+    })
+
+    const maybeOrder = yield* queryOrder({ id: path.id })
+    if (Option.isNone(maybeOrder)) {
+      return yield* Effect.fail(new NotFoundError())
     }
-    const order = orders[0]
-    const lines = yield* sql`SELECT * FROM read_model.order_lines WHERE order_id = ${path.id} ORDER BY id`
-    const version = order.version as number
-    return yield* jsonResponse({ ...order, lines }, 200, Headers.fromInput({ etag: etagHeader(version) }))
-  }).pipe(Effect.catchAll(handleError)),
+    const order = maybeOrder.value
+    const lines = yield* queryLines({ orderId: path.id })
+    return yield* HttpServerResponse.json(
+      { ...order, lines },
+      {
+        status: 200,
+        headers: Headers.fromInput({ etag: etagHeader(order.version) }),
+      },
+    )
+  }).pipe(
+    Effect.catchTag('SqlError', (e) => Effect.die(e)),
+    Effect.catchTag('ParseError', (e) => Effect.die(e)),
+    Effect.catchTag('HttpBodyError', (e) => Effect.die(e)),
+  ),
 )
