@@ -2,7 +2,7 @@ import type { EventMetadata } from '@cqrs-micro/core'
 import type { ReceivedMessage } from '@cqrs-micro/read-model'
 import { type JsMsg, jetstream } from '@nats-io/jetstream'
 import { connect, type NatsConnection } from '@nats-io/transport-node'
-import { Config, type ConfigError, Effect, pipe, Schema, Stream } from 'effect'
+import { Config, type ConfigError, Console, Effect, pipe, Schema, Stream } from 'effect'
 import { UnknownException } from 'effect/Cause'
 import { UnsupportedMessageFormatError } from '../unsupported-message-format-error.js'
 import type { DlqPublisher } from './dlq.js'
@@ -180,9 +180,9 @@ export const handleMsg = (
       )
     }),
     Effect.catchAll((error) =>
-      Effect.sync(() => {
-        console.warn(`worker-pull process error: ${toErrorString(error)}`)
-        msg.nak()
+      Effect.gen(function* () {
+        yield* Console.warn(`worker-pull process error: ${toErrorString(error)}`)
+        yield* Effect.sync(() => msg.nak())
       }),
     ),
   )
