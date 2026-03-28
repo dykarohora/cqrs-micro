@@ -1,6 +1,43 @@
 import { HttpApiEndpoint, HttpApiGroup } from '@effect/platform'
 import { Schema } from 'effect'
-import { CommandResult, IfMatchOptional, IfMatchRequired } from './common.js'
+import { CommandResult, IfMatchOptional, IfMatchRequired, NotFoundError } from './common.js'
+
+export const InventoryItem = Schema.Struct({
+  id: Schema.String,
+  warehouse_id: Schema.String,
+  product_id: Schema.String,
+  quantity_on_hand: Schema.Number,
+  quantity_reserved: Schema.Number,
+  version: Schema.Number,
+  updated_at: Schema.String,
+})
+
+export const InventoryItemList = Schema.Struct({
+  items: Schema.Array(InventoryItem),
+  total: Schema.Number,
+})
+
+export const AvailabilityResponse = Schema.Union(InventoryItem, InventoryItemList)
+
+export const LedgerItem = Schema.Struct({
+  id: Schema.String,
+  warehouse_id: Schema.String,
+  product_id: Schema.String,
+  event_type: Schema.Union(
+    Schema.Literal('StockReceived'),
+    Schema.Literal('StockReserved'),
+    Schema.Literal('StockReleased'),
+    Schema.Literal('StockShipped'),
+  ),
+  quantity: Schema.Number,
+  reference: Schema.String,
+  occurred_at: Schema.String,
+})
+
+export const LedgerResponse = Schema.Struct({
+  items: Schema.Array(LedgerItem),
+  total: Schema.Number,
+})
 
 export const AvailabilityParams = Schema.Struct({
   warehouseId: Schema.optional(Schema.String),
@@ -74,7 +111,8 @@ export const inventoryQueriesGroup = HttpApiGroup.make('inventoryQueries')
   .add(
     HttpApiEndpoint.get('listAvailability', '/availability')
       .setUrlParams(AvailabilityParams)
-      .addSuccess(Schema.Unknown),
+      .addSuccess(AvailabilityResponse)
+      .addError(NotFoundError, { status: 404 }),
   )
-  .add(HttpApiEndpoint.get('listInventoryLedger', '/ledger').setUrlParams(LedgerParams).addSuccess(Schema.Unknown))
+  .add(HttpApiEndpoint.get('listInventoryLedger', '/ledger').setUrlParams(LedgerParams).addSuccess(LedgerResponse))
   .prefix('/api/inventory')

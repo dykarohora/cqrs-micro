@@ -1,6 +1,10 @@
 import { AggregateRepository, type EventStoreError } from '@cqrs-micro/command-model'
 import { unwrapEnvelopeEvolve, wrapEvents } from '@cqrs-micro/core'
-import { Data, Effect } from 'effect'
+import { Data, Duration, Effect } from 'effect'
+
+const COMMAND_TIMEOUT = Duration.seconds(10)
+
+export class CommandTimeoutError extends Data.TaggedError('CommandTimeoutError') {}
 
 interface CreateOptions<Command, State, Event, E> {
   readonly streamId: string
@@ -50,7 +54,7 @@ export const executeCreate = <Command, State, Event, E>(opts: CreateOptions<Comm
     const wrapped = yield* wrapEvents(opts.streamId, events)
     const { newVersion } = yield* repo.save(opts.streamId, wrapped, 0)
     return { status: 201 as const, streamId: opts.streamId, version: newVersion }
-  })
+  }).pipe(Effect.timeoutFail({ duration: COMMAND_TIMEOUT, onTimeout: () => new CommandTimeoutError() }))
 
 /**
  * 既存集約をロードし、If-Match 相当のバージョン検証後に更新イベントを永続化する。
@@ -64,7 +68,7 @@ export const executeUpdate = <Command, State, Event, E>(opts: UpdateOptions<Comm
     const wrapped = yield* wrapEvents(opts.streamId, events)
     const { newVersion } = yield* repo.save(opts.streamId, wrapped, version)
     return { status: 201 as const, streamId: opts.streamId, version: newVersion }
-  })
+  }).pipe(Effect.timeoutFail({ duration: COMMAND_TIMEOUT, onTimeout: () => new CommandTimeoutError() }))
 
 /**
  * 集約が未作成なら初期状態から、既存なら現在状態からコマンドを評価してイベントを永続化する。
@@ -78,7 +82,7 @@ export const executeUpsert = <Command, State, Event, E>(opts: UpsertOptions<Comm
     const wrapped = yield* wrapEvents(opts.streamId, events)
     const { newVersion } = yield* repo.save(opts.streamId, wrapped, version)
     return { status: 201 as const, streamId: opts.streamId, version: newVersion }
-  })
+  }).pipe(Effect.timeoutFail({ duration: COMMAND_TIMEOUT, onTimeout: () => new CommandTimeoutError() }))
 
 /**
  * 集約をロードし、未作成なら初期状態と version=0 を返す。

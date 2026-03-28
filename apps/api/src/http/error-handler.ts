@@ -26,7 +26,7 @@ const businessRuleErrors = new Set([
   'BusinessRuleViolationError',
 ])
 
-export const toHttpResponse = (error: unknown): HttpServerResponse.HttpServerResponse => {
+export const handleError = (error: unknown): HttpServerResponse.HttpServerResponse => {
   const tag = errorTag(error)
 
   if (tag === 'ParseError') {
@@ -50,11 +50,12 @@ export const toHttpResponse = (error: unknown): HttpServerResponse.HttpServerRes
   if (tag === 'PreconditionFailedError') {
     return HttpServerResponse.unsafeJson({ error: 'Version mismatch' }, { status: 409 })
   }
+  if (tag === 'CommandTimeoutError') {
+    return HttpServerResponse.unsafeJson({ error: 'Service temporarily unavailable' }, { status: 503 })
+  }
   if (tag && businessRuleErrors.has(tag)) {
     return HttpServerResponse.unsafeJson({ error: tag, details: errorMessage(error) }, { status: 400 })
   }
 
   return HttpServerResponse.unsafeJson({ error: 'Internal Server Error' }, { status: 500 })
 }
-
-export const handleError = (error: unknown): HttpServerResponse.HttpServerResponse => toHttpResponse(error)

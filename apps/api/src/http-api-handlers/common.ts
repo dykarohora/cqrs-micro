@@ -12,10 +12,3 @@ export const commandResultResponse = (result: {
     { streamId: result.streamId, version: result.version },
     { status: 201, headers: Headers.fromInput({ etag: etagHeader(result.version) }) },
   )
-
-export const jsonResponse = <T>(
-  body: T,
-  status = 200,
-  headers?: Headers.Input,
-): Effect.Effect<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError> =>
-  HttpServerResponse.json(body, headers ? { status, headers } : { status })

@@ -1,6 +1,10 @@
 import { HttpApiSchema } from '@effect/platform'
 import { Schema } from 'effect'
 
+export class NotFoundError extends Schema.TaggedError<NotFoundError>()('NotFoundError', {
+  message: Schema.optional(Schema.String),
+}) {}
+
 export const IfMatchRequired = Schema.Struct({
   'if-match': Schema.String,
 })

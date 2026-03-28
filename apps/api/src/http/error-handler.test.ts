@@ -1,14 +1,12 @@
 import { AggregateNotFoundError, ConcurrencyError, OrderErrors } from '@cqrs-micro/core'
-import type * as HttpServerResponse from '@effect/platform/HttpServerResponse'
-import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
-import { PreconditionFailedError } from '../command-handler.js'
-import { toHttpResponse } from './error-handler.js'
+import { CommandTimeoutError, PreconditionFailedError } from '../command-handler.js'
+import { handleError } from './error-handler.js'
 import { InvalidIfMatchError, VersionRequiredError } from './version.js'
 
-const runResponse = (error: unknown): HttpServerResponse.HttpServerResponse => Effect.runSync(toHttpResponse(error))
+const runResponse = handleError
 
-describe('toHttpResponse', () => {
+describe('handleError', () => {
   it('AggregateNotFoundError → 404', () => {
     const res = runResponse(new AggregateNotFoundError({ streamId: 'Order-1' }))
     expect(res.status).toBe(404)
@@ -37,6 +35,11 @@ describe('toHttpResponse', () => {
   it('PreconditionFailedError → 409', () => {
     const res = runResponse(new PreconditionFailedError({ expected: 1, actual: 2 }))
     expect(res.status).toBe(409)
+  })
+
+  it('CommandTimeoutError → 503', () => {
+    const res = runResponse(new CommandTimeoutError())
+    expect(res.status).toBe(503)
   })
 
   it('不明なエラー → 500', () => {
